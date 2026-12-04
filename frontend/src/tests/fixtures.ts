@@ -107,6 +107,7 @@ export function detail(overrides: Partial<SubmissionDetail> = {}): SubmissionDet
       reject: allowed,
       update: { allowed: false, reason: "Reviewers don't edit submissions." },
     },
+    baseline: null,
     ...overrides,
   }
 }
