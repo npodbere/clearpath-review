@@ -21,7 +21,7 @@ export type SessionResponse = { token: string; expires_at: string; user: Person 
 export type MeResponse = { user: Person; memberships: Membership[]; acting_as: Membership | null }
 
 /** Every API error has a readable `detail` and a stable `code`. */
-export type ErrorBody = { detail: string; code: string }
+export type ErrorBody = { detail: string; code: string; errors?: { field: string; message: string }[] }
 
 // --- submissions and review ------------------------------------------------------------------
 
@@ -93,11 +93,15 @@ export type SubmissionSummary = {
   submitted_by: Ref
   current_version_no: number
   open_flags: number
+  /** Confirmed issues the submitter has to fix. */
+  accepted_flags: number
   total_flags: number
   updated_at: string
+  /** You submitted it or wrote a version, so you can't review it. */
+  yours: boolean
 }
 
-export type SubmissionDetail = Omit<SubmissionSummary, 'current_version_no' | 'open_flags' | 'total_flags'> & {
+export type SubmissionDetail = Omit<SubmissionSummary, 'current_version_no' | 'open_flags' | 'accepted_flags' | 'total_flags' | 'yours'> & {
   based_on_submission_id: number | null
   created_at: string
   current_version: { version_no: number; created_at: string; created_by: Ref; copy_text: string }
@@ -109,3 +113,28 @@ export type SubmissionDetail = Omit<SubmissionSummary, 'current_version_no' | 'o
 
 export type FlagDecision = 'accept' | 'dismiss' | 'reopen'
 export type SubmissionDecision = 'approve' | 'request_changes' | 'reject'
+
+export type Tab = 'needs_review' | 'waiting' | 'done'
+export type Due = 'overdue' | 'next_3_days' | 'this_week' | 'later'
+export type TabCounts = Record<Tab, number>
+
+/** Queue filters, as the API and the page URL both spell them. */
+export type QueueFilters = {
+  tab?: Tab
+  due?: Due
+  product?: Product
+  channel?: Channel
+  affiliate_id?: number
+  mine?: boolean
+}
+
+export type NewSubmission = {
+  title: string
+  product: Product
+  channel: Channel
+  launch_date: string
+  copy_text: string
+}
+
+/** A 422 from FastAPI's own validation also lists the fields. */
+export type FieldError = { field: string; message: string }
