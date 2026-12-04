@@ -1,7 +1,12 @@
 """Test setup: a separate database (clearpath_test), migrated from scratch once per test run,
 so tests never touch the demo data. Each test gets a session and the tables are emptied after."""
 
+import os
 from collections.abc import Iterator
+
+# Before the app reads its settings: tests run as development, whatever the shell or a local
+# .env says.
+os.environ["ENVIRONMENT"] = "test"
 
 import pytest
 from alembic import command
