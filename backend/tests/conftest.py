@@ -87,6 +87,15 @@ def session(test_engine) -> Iterator[Session]:
 
 
 @pytest.fixture
+def seeded(session):
+    """The demo data (people, roles and sample submissions), fresh for each test."""
+    from app.seed import seed
+
+    seed(session)
+    return session
+
+
+@pytest.fixture
 def alembic_config() -> Config:
     return _alembic_config()
 
