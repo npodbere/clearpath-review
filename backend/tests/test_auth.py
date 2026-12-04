@@ -9,6 +9,7 @@ import jwt
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
 from app.auth import ALGORITHM, Actor, create_token, get_actor, get_current_user, require_role
 from app.config import Settings, get_settings
@@ -156,16 +157,20 @@ def test_a_removed_role_stops_working_on_the_next_request(api, seeded):
     assert_error(api.get("/actor", headers=headers(token, membership_id)), 403, "role_not_yours")
 
 
-def test_a_changed_role_takes_effect_on_the_next_request(api, seeded):
+def test_a_changed_role_takes_effect_on_the_next_request(api, seeded, test_engine):
     m = membership(seeded, "Priya Shah", Role.MARKETER)
-    token = token_for(m)
-    assert_error(api.get("/reviewers-only", headers=headers(token, m.id)), 403, "wrong_role")
+    token, membership_id = token_for(m), m.id
+    assert_error(api.get("/reviewers-only", headers=headers(token, membership_id)), 403, "wrong_role")
 
-    m.role = Role.REVIEWER
-    seeded.commit()
+    # The requests share `seeded`: forget what it loaded, then change the role from a separate
+    # session, so the next request can only see the change by reading the database.
+    seeded.expunge_all()
+    with Session(test_engine) as other:
+        other.get(Membership, membership_id).role = Role.REVIEWER
+        other.commit()
 
-    assert api.get("/actor", headers=headers(token, m.id)).json()["role"] == "reviewer"
-    assert api.get("/reviewers-only", headers=headers(token, m.id)).status_code == 200
+    assert api.get("/actor", headers=headers(token, membership_id)).json()["role"] == "reviewer"
+    assert api.get("/reviewers-only", headers=headers(token, membership_id)).status_code == 200
 
 
 def test_one_token_works_for_both_of_jordans_roles(api, seeded):
