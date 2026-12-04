@@ -14,7 +14,7 @@ Assumptions (the brief allows reasonable ones):
 
 ## Stack
 - **Backend:** Python 3.12, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL
-- **Frontend:** React + TypeScript, built with Vite. Styling is **SCSS Modules** (styles scoped per component) on top of one set of design tokens (`src/styles/_tokens.scss`). No CSS framework: the look is a dense, neutral work tool, with color reserved for meaning (red for open issues, amber for overdue, green for approved).
+- **Frontend:** React + TypeScript, built with Vite, with React Router and Radix primitives (unstyled, accessible menus and dialogs). Styling is **SCSS Modules** (styles scoped per component) on top of one set of design tokens (`src/styles/_tokens.scss`). No CSS framework: the look is a dense, neutral work tool, with color reserved for meaning (red for open issues, amber for overdue, green for approved).
 - **Production:** one service on Railway: FastAPI serves the API under `/api` and the built React app for everything else, with Railway Postgres
 
 ## Run it locally
@@ -38,7 +38,9 @@ npm install
 npm run dev
 ```
 
-Tests: `cd backend && uv run pytest`. They use a separate `clearpath_test` database, created and migrated from scratch on each run, so they never touch the sample data.
+Tests:
+- Backend: `cd backend && uv run pytest`. They use a separate `clearpath_test` database, created and migrated from scratch on each run, so they never touch the sample data.
+- Frontend: `cd frontend && npm test` (Vitest and React Testing Library; the API is stubbed, so no servers are needed).
 
 ## Who is asking (sign-in)
 There's no login screen in this demo: you pick a person, but the API checks every request as if login were real.
@@ -48,6 +50,15 @@ There's no login screen in this demo: you pick a person, but the API checks ever
 3. Every other request sends `Authorization: Bearer <token>` (who you are) and `X-Membership-Id` (which of your roles you're using). The server checks the signature and expiry, then that the role belongs to that person, on every request.
 
 Errors have a readable `detail` and a stable `code`: 401 `sign_in_required` / `invalid_session` / `session_expired`, 422 `role_required`, 403 `role_not_yours` (the same answer whether the role doesn't exist or isn't yours, so ids can't be probed) and 403 `wrong_role`.
+
+In the app:
+- **"Choose who you are"** groups people by team. Picking a card signs in as that role.
+- **The session is per browser tab** (`sessionStorage`), so one tab can be the reviewer and another the marketer. A reload keeps you signed in.
+- **People with several roles** (Jordan, Sam) get a **"View as"** menu. Switching changes only `X-Membership-Id`: same person, same token.
+- **When the token expires (8 hours) or the server rejects it**, you're sent back to the picker with the reason. There's no refresh token on purpose: signing in again is one click, and in production SSO handles it.
+- **"Reset demo"** restores the sample data for everyone, after a confirmation. It's a demo control, available in every role.
+
+The demo stores the token where page scripts can read it. In production the session would be an `HttpOnly` cookie from SSO.
 
 Steps 1 and 2 and the demo reset exist only with `DEMO_MODE` on; without it they answer 404. **In production** steps 1 and 2 are replaced by SSO, which issues the token; everything from step 3 on stays the same. The demo's honest limit: anyone can pick any person.
 
