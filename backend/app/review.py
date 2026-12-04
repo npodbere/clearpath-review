@@ -91,12 +91,18 @@ def decide_flag(session: Session, actor: Actor, flag_id: int, decision: FlagDeci
         raise missing
     version = session.get(SubmissionVersion, flag.version_id)
     submission = _lock_submission(session, actor, version.submission_id, missing)
-    review_check(actor, submission).enforce()
+    reviewer_check(actor, submission).enforce()
     _check_version(submission, expected_version_no)
     if version.version_no != submission.current_version_no:
         raise conflict("stale_version", "That flag is on an older version. Reload to see the latest.")
 
     session.refresh(flag)  # read it again now that the submission is locked
+    if _already(flag, decision, _text(reason)):
+        # e.g. a retry after the first response was lost, even if the review has moved on since:
+        # the same answer, nothing logged.
+        session.rollback()  # release the lock
+        return submission.id
+    review_check(actor, submission).enforce()  # changing a flag needs the submission in review
     now = datetime.now(UTC)
     if decision is FlagDecision.ACCEPT:
         if flag.status is not FlagStatus.ACCEPTED:
@@ -116,6 +122,15 @@ def decide_flag(session: Session, actor: Actor, flag_id: int, decision: FlagDeci
         session.add(_event(submission, actor, EventType.FLAG_REOPENED, Visibility.INTERNAL, version_id=version.id, flag_id=flag.id))
     session.commit()
     return submission.id
+
+
+def _already(flag: Flag, decision: FlagDecision, reason: str | None) -> bool:
+    """Is the flag already in the state this decision asks for?"""
+    if decision is FlagDecision.ACCEPT:
+        return flag.status is FlagStatus.ACCEPTED
+    if decision is FlagDecision.DISMISS:
+        return flag.status is FlagStatus.DISMISSED and reason is not None and flag.decision_reason == reason
+    return flag.status is FlagStatus.OPEN
 
 
 def decide_submission(
