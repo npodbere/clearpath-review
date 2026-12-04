@@ -163,9 +163,11 @@ There's no login screen in this demo: you pick a person, but the API checks ever
 
 Errors have a readable `detail` and a stable `code`: 401 `sign_in_required` / `invalid_session` / `session_expired`, 422 `role_required`, 403 `role_not_yours` (the same answer whether the role doesn't exist or isn't yours, so ids can't be probed) and 403 `wrong_role`.
 
-The session is per browser tab (`sessionStorage`), so one tab can be the reviewer and another the marketer; when the token expires or is rejected, you're back at the picker with the reason. The demo stores the token where page scripts can read it. In production the session would be an `HttpOnly` cookie from SSO.
+The session is per browser tab (`sessionStorage`), so one tab can be the reviewer and another the marketer; when the token expires or is rejected, you're back at the picker with the reason. The demo stores the token where page scripts can read it, and sends it as the bearer header.
 
-Steps 1 and 2 and the demo reset exist only with `DEMO_MODE` on; without it they answer 404. **In production** steps 1 and 2 are replaced by SSO, which issues the token; everything from step 3 on stays the same. The demo's honest limit: anyone can pick any person.
+Steps 1 and 2 and the demo reset exist only with `DEMO_MODE` on; without it they answer 404. The demo's honest limit: anyone can pick any person.
+
+**In production**, SSO replaces steps 1 and 2 and the token moves into an `HttpOnly`, `Secure`, `SameSite=Lax` session cookie, so page scripts (or an injected script) can't read it. The API reads that cookie itself (no gateway in between): the one server-side change is `get_current_user` in `app/auth.py` taking the token from the cookie instead of the `Authorization` header, plus a CSRF check on requests that change data, because a cookie is sent automatically. The frontend stops storing a token and sends requests with credentials. `X-Membership-Id` stays a header (it names a role, it isn't a secret), and everything after the token is read stays the same: the signature and expiry check, the role check against the database, and every permission.
 
 | Setting | Default | Notes |
 |---|---|---|
