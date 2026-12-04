@@ -24,9 +24,11 @@ Requirements: Python 3.12 with [uv](https://docs.astral.sh/uv/), Node 22, Docker
 # 1. Database (Postgres 17 on localhost:5433)
 docker compose up -d --wait db
 
-# 2. API on http://localhost:8000 (interactive docs at /docs)
+# 2. Tables and sample data, then the API on http://localhost:8000 (interactive docs at /docs)
 cd backend
 uv sync
+uv run alembic upgrade head     # create or update the tables
+uv run python -m app.seed       # sample people, affiliates and roles (safe to re-run; resets the data)
 uv run uvicorn app.main:app --reload
 
 # 3. UI on http://localhost:5173 (forwards /api to the API)
@@ -35,6 +37,14 @@ npm install
 npm run dev
 ```
 
-Tests: `cd backend && uv run pytest`
+Tests: `cd backend && uv run pytest`. They use a separate `clearpath_test` database, created and migrated from scratch on each run, so they never touch the sample data.
+
+## Data model
+Seven tables: `affiliate`, `app_user`, `membership` (a person can hold several roles, e.g. marketer and reviewer, or affiliate at two partners), `submission`, `submission_version`, `flag` and `review_event` (the audit trail).
+
+Rules that must never break are enforced by the database itself, not only by application code:
+- an affiliate membership always names its affiliate, and other roles never do
+- a dismissed flag always has a reason; a flag highlights a valid range of the text or none at all (a whole-copy flag)
+- **versions are never edited** (flags point at character positions in a fixed text) and **the audit trail is append-only**: both are enforced by database triggers
 
 If a VPN firewall blocks Docker's bridge network on Linux (the database accepts a connection and drops it), use the host-network override: `COMPOSE_FILE=docker-compose.yml:docker-compose.hostnet.yml docker compose up -d --wait db`.
