@@ -17,9 +17,18 @@ export default function AppLayout() {
   useEffect(() => {
     if (!token) return
     const controller = new AbortController()
+    const startedAs = sessionStore.get().session?.actingAs.membership_id
     api<MeResponse>('/api/me', { signal: controller.signal })
       .then((me) => {
-        if (me.acting_as) sessionStore.updateMemberships(me.memberships, me.acting_as)
+        const current = sessionStore.get().session
+        if (!current) return
+        // If "View as" changed while this was loading, keep the new choice (refreshed from the
+        // server's list); otherwise use the server's answer for the role the request used.
+        const switched = current.actingAs.membership_id !== startedAs
+        const actingAs = switched
+          ? (me.memberships.find((m) => m.membership_id === current.actingAs.membership_id) ?? current.actingAs)
+          : (me.acting_as ?? current.actingAs)
+        sessionStore.updateMemberships(me.memberships, actingAs)
       })
       .catch(() => {
         // 401s are handled by the client; other errors surface on the pages that load data.

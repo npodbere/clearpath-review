@@ -24,16 +24,40 @@ export type SessionState = {
 
 const STORAGE_KEY = 'clearpath.session'
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function isMembership(value: unknown): value is Membership {
+  return (
+    isRecord(value) &&
+    typeof value.membership_id === 'number' &&
+    typeof value.user_id === 'number' &&
+    typeof value.name === 'string' &&
+    (value.role === 'reviewer' || value.role === 'marketer' || value.role === 'affiliate')
+  )
+}
+
 function readStorage(): Session | null {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY)
     if (!raw) return null
-    const parsed = JSON.parse(raw) as Partial<Session>
+    const parsed: unknown = JSON.parse(raw)
     // Anything unexpected (an older format, a manual edit) means "not signed in", not a crash.
-    if (typeof parsed.token !== 'string' || typeof parsed.expiresAt !== 'string' || !parsed.actingAs || !parsed.user) {
+    if (
+      !isRecord(parsed) ||
+      typeof parsed.token !== 'string' ||
+      typeof parsed.expiresAt !== 'string' ||
+      !isRecord(parsed.user) ||
+      typeof parsed.user.id !== 'number' ||
+      typeof parsed.user.name !== 'string' ||
+      !isMembership(parsed.actingAs)
+    ) {
       return null
     }
-    return { ...parsed, memberships: parsed.memberships ?? [parsed.actingAs] } as Session
+    const memberships = parsed.memberships ?? [parsed.actingAs]
+    if (!Array.isArray(memberships) || !memberships.every(isMembership)) return null
+    return { ...parsed, memberships } as Session
   } catch {
     return null
   }
@@ -44,8 +68,13 @@ const listeners = new Set<() => void>()
 
 function setState(next: SessionState) {
   state = next
-  if (next.session) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next.session))
-  else sessionStorage.removeItem(STORAGE_KEY)
+  try {
+    if (next.session) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next.session))
+    else sessionStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // Storage can be full or blocked (some private modes). The session still works in this tab
+    // until it's reloaded, and subscribers must hear about the change either way.
+  }
   listeners.forEach((listener) => listener())
 }
 

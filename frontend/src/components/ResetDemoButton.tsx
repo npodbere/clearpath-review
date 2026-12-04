@@ -8,13 +8,15 @@ export default function ResetDemoButton() {
   const [open, setOpen] = useState(false)
   const [resetting, setResetting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Counts successful resets, so each one restarts the message's timer (even back to back).
+  const [resets, setResets] = useState(0)
   const [done, setDone] = useState(false)
 
   useEffect(() => {
-    if (!done) return
+    if (resets === 0) return
     const timer = setTimeout(() => setDone(false), 4000)
     return () => clearTimeout(timer)
-  }, [done])
+  }, [resets])
 
   async function reset() {
     setResetting(true)
@@ -23,6 +25,7 @@ export default function ResetDemoButton() {
       await api<{ ok: boolean }>('/api/demo/reset', { method: 'POST' })
       setOpen(false)
       setDone(true)
+      setResets((n) => n + 1)
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not reset the demo data. Try again.')
     } finally {
