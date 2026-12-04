@@ -79,7 +79,7 @@ export type ReviewEvent = {
 
 export type Allowed = { allowed: boolean; reason: string | null }
 
-export type ActionName = 'decide_flags' | 'approve' | 'request_changes' | 'reject' | 'update'
+export type ActionName = 'decide_flags' | 'approve' | 'request_changes' | 'reject' | 'update' | 'start_again'
 
 export type SubmissionSummary = {
   id: number

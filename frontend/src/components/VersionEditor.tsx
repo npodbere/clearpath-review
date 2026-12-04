@@ -10,6 +10,8 @@ type Props = {
   onChange: (copy: string) => void
   /** The current version's copy, to tell whether anything changed. */
   currentCopy: string
+  /** Why saving isn't possible right now (the draft is kept); null when it is. */
+  blocked?: string | null
   submitLabel: string
   /** Saves a new version; rejects with ApiError when the server refuses. */
   onSave: (copy: string) => Promise<void>
@@ -17,7 +19,7 @@ type Props = {
 }
 
 /** Edit the copy and save it as a new version. The pre-check runs again on save. */
-export default function VersionEditor({ copy, onChange, currentCopy, submitLabel, onSave, onCancel }: Props) {
+export default function VersionEditor({ copy, onChange, currentCopy, blocked = null, submitLabel, onSave, onCancel }: Props) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const id = useId()
@@ -26,6 +28,7 @@ export default function VersionEditor({ copy, onChange, currentCopy, submitLabel
 
   async function save(e: FormEvent) {
     e.preventDefault()
+    if (blocked) return
     if (!copy.trim()) {
       setError('Add the marketing copy to review.')
       return
@@ -56,7 +59,7 @@ export default function VersionEditor({ copy, onChange, currentCopy, submitLabel
           setError(null)
         }}
         aria-invalid={Boolean(error)}
-        aria-describedby={error ? `${id}-error` : `${id}-count`}
+        aria-describedby={[error ? `${id}-error` : `${id}-count`, blocked ? `${id}-blocked` : ''].join(' ').trim()}
         autoFocus
       />
       <p id={`${id}-count`} className={length > MAX_COPY ? styles.over : styles.count}>
@@ -67,8 +70,13 @@ export default function VersionEditor({ copy, onChange, currentCopy, submitLabel
           {error}
         </p>
       )}
+      {blocked && (
+        <p id={`${id}-blocked`} className={styles.blocked}>
+          {blocked}
+        </p>
+      )}
       <div className={styles.actions}>
-        <button type="submit" className={styles.primary} disabled={saving || unchanged || length > MAX_COPY}>
+        <button type="submit" className={styles.primary} disabled={saving || unchanged || length > MAX_COPY || Boolean(blocked)}>
           {saving ? 'Saving…' : submitLabel}
         </button>
         <button type="button" className={styles.secondary} disabled={saving} onClick={onCancel}>

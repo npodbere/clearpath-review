@@ -34,9 +34,11 @@ export default function SubmissionPage() {
   const [stale, setStale] = useState<string | null>(null)
   const [pendingFlag, setPendingFlag] = useState<number | null>(null)
   const [flagErrors, setFlagErrors] = useState<Record<number, string>>({})
-  // The draft of a new version, while editing. Kept by submission so a reload (after "it changed
-  // meanwhile") keeps what was typed, and another submission never shows it.
-  const [draft, setDraft] = useState<{ submissionId: number; copy: string } | null>(null)
+  // The draft of a new version, while editing, with the version it was started from. Kept by
+  // submission so a reload (after "it changed meanwhile") keeps what was typed, and another
+  // submission never shows it. It's saved only on top of its own base: when a newer version
+  // arrived meanwhile, the person sees what changed and chooses to save over it or start again.
+  const [draft, setDraft] = useState<{ submissionId: number; copy: string; baseVersion: number; baseCopy: string } | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
 
   useEffect(() => {
@@ -92,8 +94,11 @@ export default function SubmissionPage() {
   const openCount = detail.flags.filter((f) => f.status === 'open').length
   const isReviewer = session?.actingAs.role === 'reviewer'
   const canUpdate = detail.allowed_actions.update.allowed
-  const isSubmitter = !isReviewer && session?.user.id === detail.submitted_by.id
   const editing = draft !== null && draft.submissionId === detail.id
+  // Only a choice to make while updating is still allowed; otherwise the editor says why not.
+  const outdated = editing && canUpdate && draft.baseVersion !== version
+  const editFromCurrent = () =>
+    setDraft({ submissionId: detail.id, copy: detail.current_version.copy_text, baseVersion: version, baseCopy: detail.current_version.copy_text })
 
   /** One flag save at a time (the cards wait while one is saving), so an older response can
    * never replace a newer one. Resolves true when saved. */
@@ -120,7 +125,7 @@ export default function SubmissionPage() {
   /** A new version of the copy: the server runs the pre-check again and carries decisions over. */
   async function onSaveVersion(copy: string) {
     try {
-      const next = await createVersion(detail.id, copy, version)
+      const next = await createVersion(detail.id, copy, draft!.baseVersion)
       setLoad({ status: 'ready', detail: next })
       setDraft(null)
       setSelected(null)
@@ -193,7 +198,7 @@ export default function SubmissionPage() {
         />
       )}
 
-      {isSubmitter && detail.status === 'rejected' && (
+      {detail.allowed_actions.start_again.allowed && (
         <p className={styles.rejected}>
           This submission is final.{' '}
           <Link
@@ -233,7 +238,7 @@ export default function SubmissionPage() {
                 type="button"
                 className={styles.secondary}
                 onClick={() => {
-                  setDraft({ submissionId: detail.id, copy: detail.current_version.copy_text })
+                  editFromCurrent()
                   setSaved(null)
                 }}
               >
@@ -241,11 +246,44 @@ export default function SubmissionPage() {
               </button>
             )}
           </div>
+          {editing && outdated && (
+            <div className={styles.outdated}>
+              <p role="status">
+                You started this draft on v{draft.baseVersion}. v{version} was saved since; here is what it changed.
+              </p>
+              <WhatChanged
+                heading="Saved since you started"
+                fromVersion={draft.baseVersion}
+                toVersion={version}
+                before={draft.baseCopy}
+                after={detail.current_version.copy_text}
+              />
+              <div className={styles.outdatedActions}>
+                <button
+                  type="button"
+                  className={styles.secondary}
+                  onClick={() => setDraft({ ...draft, baseVersion: version, baseCopy: detail.current_version.copy_text })}
+                >
+                  Keep my draft, replacing v{version}
+                </button>
+                <button type="button" className={styles.secondary} onClick={editFromCurrent}>
+                  Discard my draft and edit v{version}
+                </button>
+              </div>
+            </div>
+          )}
           {editing ? (
             <VersionEditor
               copy={draft.copy}
-              onChange={(copy) => setDraft({ submissionId: detail.id, copy })}
+              onChange={(copy) => setDraft({ ...draft, copy })}
               currentCopy={detail.current_version.copy_text}
+              blocked={
+                !canUpdate
+                  ? detail.allowed_actions.update.reason
+                  : outdated
+                    ? `Choose above whether to keep your draft or edit v${version}.`
+                    : null
+              }
               submitLabel={detail.status === 'changes_requested' ? 'Resubmit for review' : `Save as v${version + 1}`}
               onSave={onSaveVersion}
               onCancel={() => setDraft(null)}

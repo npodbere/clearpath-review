@@ -288,9 +288,62 @@ describe('SubmissionPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Reload' }))
     expect(await screen.findByLabelText(/Edit the copy/)).toHaveValue('My draft')
 
+    // The draft is still based on v1: saving waits until they've seen what v2 changed and chosen.
+    expect(screen.getByText(/You started this draft on v1. v2 was saved since/)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: /Saved since you started · v1 → v2/ })).toHaveTextContent('[added: Someone]')
+    expect(screen.getByRole('button', { name: 'Save as v3' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Keep my draft, replacing v2' }))
+
     await userEvent.click(screen.getByRole('button', { name: 'Save as v3' }))
     expect(posts(fetchMock).at(-1)).toEqual(['/api/submissions/7/versions', { copy_text: 'My draft', expected_version_no: 2 }])
     expect(await screen.findByText(/Saved v3/)).toBeInTheDocument()
+  })
+
+  /** The first save is refused as stale; Reload then shows `next` (a newer version). */
+  async function draftThenStale(next: SubmissionDetail) {
+    const editable = { ...detail().allowed_actions, update: { allowed: true, reason: null } }
+    let current = detail({ allowed_actions: editable })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init?: RequestInit) =>
+        Promise.resolve(init?.method === 'POST' ? jsonResponse({ detail: "It's at v2 now, not v1.", code: 'stale_version' }, 409) : jsonResponse(current)),
+      ),
+    )
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Update copy' }))
+    await userEvent.type(screen.getByLabelText(/Edit the copy/), ' more')
+    await userEvent.click(screen.getByRole('button', { name: 'Save as v2' }))
+    current = next
+    await userEvent.click(await screen.findByRole('button', { name: 'Reload' }))
+    await screen.findByLabelText(/Edit the copy/)
+    return editable
+  }
+
+  it('can drop an outdated draft and edit the latest version instead', async () => {
+    sessionStore.signIn(sessionFor(priya))
+    const editable = { ...detail().allowed_actions, update: { allowed: true, reason: null } }
+    await draftThenStale(detail({ allowed_actions: editable, current_version: { ...detail().current_version, version_no: 2, copy_text: 'Latest copy' } }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Discard my draft and edit v2' }))
+    expect(screen.getByLabelText(/Edit the copy/)).toHaveValue('Latest copy')
+    expect(screen.queryByText(/You started this draft/)).not.toBeInTheDocument()
+  })
+
+  it('keeps the draft but stops saving, with the reason, when updates are no longer allowed', async () => {
+    sessionStore.signIn(sessionFor(priya))
+    const reason = "It's final. Start a new submission from this copy instead."
+    await draftThenStale(
+      detail({
+        status: 'rejected',
+        current_version: { ...detail().current_version, version_no: 2 },
+        allowed_actions: { ...detail().allowed_actions, update: { allowed: false, reason } },
+      }),
+    )
+
+    expect(screen.getByLabelText(/Edit the copy/)).toHaveValue(COPY + ' more')
+    expect(screen.getByLabelText(/Edit the copy/)).toHaveAccessibleDescription(expect.stringContaining(reason))
+    expect(screen.getByRole('button', { name: 'Save as v3' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /Keep my draft/ })).not.toBeInTheDocument()
   })
 
   it('offers no editing when the server says no', async () => {
@@ -303,7 +356,7 @@ describe('SubmissionPage', () => {
 
   it('offers to start again from a rejected submission', async () => {
     sessionStore.signIn(sessionFor(priya))
-    stubApi(detail({ status: 'rejected' }))
+    stubApi(detail({ status: 'rejected', allowed_actions: { ...detail().allowed_actions, start_again: { allowed: true, reason: null } } }))
     render(
       <MemoryRouter initialEntries={['/submissions/7']}>
         <Routes>
@@ -315,6 +368,14 @@ describe('SubmissionPage', () => {
     await userEvent.click(await screen.findByRole('link', { name: 'Start a new submission from this copy' }))
     expect(screen.getByTestId('state')).toHaveTextContent(`"id":7`)
     expect(screen.getByTestId('state')).toHaveTextContent(`"copy":"${COPY}"`)
+  })
+
+  it('offers starting again only when the server allows it', async () => {
+    sessionStore.signIn(sessionFor(priya))
+    stubApi(detail({ status: 'rejected' })) // the fixture's start_again is not allowed
+    renderPage()
+    await screen.findByRole('heading', { level: 1 })
+    expect(screen.queryByRole('link', { name: 'Start a new submission from this copy' })).not.toBeInTheDocument()
   })
 
   it('says when there are no flags that a person still approves it', async () => {

@@ -138,6 +138,17 @@ def test_start_again_needs_a_rejected_submission(client, seeded):
     assert response.json()["code"] == "not_rejected"
 
 
+def test_start_again_is_an_allowed_action_once_rejected(client, seeded):
+    assert actions(client, priya(seeded), PRIYA_EMAIL)["start_again"] == {
+        "allowed": False,
+        "reason": "Only a rejected submission can be started again from its copy.",
+    }
+    seeded.get(Submission, PRIYA_EMAIL).status = SubmissionStatus.REJECTED
+    seeded.commit()
+    assert actions(client, priya(seeded), PRIYA_EMAIL)["start_again"]["allowed"] is True
+    assert actions(client, maya(seeded), PRIYA_EMAIL)["start_again"] == {"allowed": False, "reason": "Reviewers don't submit marketing."}
+
+
 def test_start_again_from_a_submission_you_cant_see_is_404(client, seeded):
     response = client.post("/api/submissions", json=new(based_on_submission_id=SAM_LANDING), headers=priya(seeded))
     assert response.status_code == 404
