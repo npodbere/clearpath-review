@@ -8,7 +8,7 @@ A review workbench for ClearPath Financial's compliance marketing team, replacin
 - **What:** one place where marketing is submitted, pre-checked, reviewed, fixed and approved, with the full history.
 - **Who:** compliance reviewers, internal marketers and affiliate partners. Each sees only what their role should, and nobody reviews their own work.
 - **Why it raises throughput:** every submission arrives complete; ClearPath's rules flag likely problems on the exact words before a reviewer opens it; and a resubmission shows only what changed, with earlier decisions carried over.
-- **Built:** FastAPI and Postgres, React and TypeScript, deployed on Railway. 350 backend tests against a real database, 111 frontend tests, and an end-to-end check against the live site.
+- **Built:** FastAPI and Postgres, React and TypeScript, deployed on Railway. 350 backend tests against a real database and 111 frontend tests, both run in CI (GitHub Actions), plus an end-to-end check against the live site.
 
 ## Try it in 2 minutes
 The demo has 13 sample submissions with real history ([Sample data](#sample-data)).
@@ -95,6 +95,7 @@ I started from the brief and wrote the plan down first: the throughput levers, w
 - the pre-check rule engine, the submissions API, review decisions and the review screen
 - the queue, the submit form, and the deploy (early, so the live site existed from the middle on)
 - versions with carry-over and "what changed", the home page and recurring issues, the sample data, and the wording pass
+- the README, a polish pass from clicking through the live site, and CI
 
 Each pull request was tested (backend against a real Postgres, including the permission and concurrency guards; frontend with React Testing Library), reviewed by an automated reviewer whose comments I checked against the code before fixing, and the deployed site was checked end to end with a script.
 
