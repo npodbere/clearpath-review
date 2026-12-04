@@ -95,7 +95,7 @@ def approve_check(actor: Actor, submission: Submission, flags: Iterable[Flag]) -
         return Allowed(False, f"{_n(open_count, 'flag')} still open.", "flags_open", 409)
     if accepted:
         verb = "needs" if accepted == 1 else "need"
-        return Allowed(False, f"{_n(accepted, 'accepted issue')} {verb} fixing. Request changes instead.", "flags_accepted", 409)
+        return Allowed(False, f"{_n(accepted, 'confirmed issue')} {verb} fixing. Request changes instead.", "flags_accepted", 409)
     return YES
 
 

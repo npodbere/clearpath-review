@@ -102,7 +102,7 @@ def decide_flag(session: Session, actor: Actor, flag_id: int, decision: FlagDeci
     elif decision is FlagDecision.DISMISS:
         why = _text(reason)
         if why is None:
-            raise unprocessable("reason_required", "Say why you're dismissing this flag.")
+            raise unprocessable("reason_required", "Say why it isn't an issue.")
         if not (flag.status is FlagStatus.DISMISSED and flag.decision_reason == why):
             flag.status, flag.decided_by_id, flag.decided_at, flag.decision_reason = FlagStatus.DISMISSED, actor.user_id, now, why
             # Internal: the reason is for compliance, not for the submitter.
@@ -156,7 +156,7 @@ def decide_submission(
         submission.status, event_type = SubmissionStatus.APPROVED, EventType.APPROVED
     elif decision is SubmissionDecision.REQUEST_CHANGES:
         if shared is None and not any(f.status is FlagStatus.ACCEPTED for f in flags):
-            raise unprocessable("feedback_required", "Accept at least one flag or add a note, so they know what to change.")
+            raise unprocessable("feedback_required", "Confirm at least one issue or add a note, so they know what to change.")
         submission.status, event_type = SubmissionStatus.CHANGES_REQUESTED, EventType.CHANGES_REQUESTED
     else:
         if shared is None:

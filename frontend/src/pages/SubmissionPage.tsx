@@ -298,7 +298,7 @@ export default function SubmissionPage() {
             Flags · {openCount} open of {detail.flags.length}
           </h2>
           {!isReviewer && detail.flags.length > 0 && (
-            <p className={styles.muted}>Found by the automatic pre-check. A reviewer confirms or dismisses each one.</p>
+            <p className={styles.muted}>Found by the automatic pre-check. A reviewer confirms each one as an issue or marks it not an issue.</p>
           )}
           {detail.flags.length === 0 ? (
             <p className={styles.empty}>The pre-check found nothing. A person still reviews and approves it.</p>

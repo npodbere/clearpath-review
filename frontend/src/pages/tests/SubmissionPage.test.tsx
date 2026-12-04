@@ -73,10 +73,10 @@ describe('SubmissionPage', () => {
     renderPage()
 
     const card = (await screen.findAllByRole('article'))[1]
-    await userEvent.click(within(card).getByRole('button', { name: 'Accept' }))
+    await userEvent.click(within(card).getByRole('button', { name: 'Confirm issue' }))
 
     expect(posts(fetchMock)).toEqual([['/api/flags/1/decision', { decision: 'accept', reason: null, expected_version_no: 1 }]])
-    expect(await within(screen.getAllByRole('article')[1]).findByText('Accepted')).toBeInTheDocument()
+    expect(await within(screen.getAllByRole('article')[1]).findByText('Confirmed issue')).toBeInTheDocument()
     expect(within(screen.getAllByRole('article')[1]).getByText(/by Maya Chen/)).toBeInTheDocument()
   })
 
@@ -86,10 +86,10 @@ describe('SubmissionPage', () => {
     renderPage()
 
     const card = (await screen.findAllByRole('article'))[1]
-    await userEvent.click(within(card).getByRole('button', { name: 'Dismiss…' }))
-    const save = within(card).getByRole('button', { name: 'Dismiss flag' })
+    await userEvent.click(within(card).getByRole('button', { name: 'Not an issue…' }))
+    const save = within(card).getByRole('button', { name: 'Mark not an issue' })
     expect(save).toBeDisabled()
-    await userEvent.type(within(card).getByLabelText(/Why dismiss it/), '  APR is in the footer  ')
+    await userEvent.type(within(card).getByLabelText(/Why isn't it an issue/), '  APR is in the footer  ')
     await userEvent.click(save)
 
     expect(posts(fetchMock)).toEqual([['/api/flags/1/decision', { decision: 'dismiss', reason: 'APR is in the footer', expected_version_no: 1 }]])
@@ -101,12 +101,12 @@ describe('SubmissionPage', () => {
     renderPage()
 
     const card = (await screen.findAllByRole('article'))[1]
-    await userEvent.click(within(card).getByRole('button', { name: 'Dismiss…' }))
-    await userEvent.type(within(card).getByLabelText(/Why dismiss it/), 'APR is in the footer')
-    await userEvent.click(within(card).getByRole('button', { name: 'Dismiss flag' }))
+    await userEvent.click(within(card).getByRole('button', { name: 'Not an issue…' }))
+    await userEvent.type(within(card).getByLabelText(/Why isn't it an issue/), 'APR is in the footer')
+    await userEvent.click(within(card).getByRole('button', { name: 'Mark not an issue' }))
 
     expect(await within(card).findByRole('alert')).toHaveTextContent('Something went wrong')
-    expect(within(card).getByLabelText(/Why dismiss it/)).toHaveValue('APR is in the footer')
+    expect(within(card).getByLabelText(/Why isn't it an issue/)).toHaveValue('APR is in the footer')
   })
 
   it('selects a flag from its card with the keyboard', async () => {
@@ -131,13 +131,13 @@ describe('SubmissionPage', () => {
     renderPage()
 
     const [, rate, urgency] = await screen.findAllByRole('article')
-    await userEvent.click(within(rate).getByRole('button', { name: 'Accept' }))
+    await userEvent.click(within(rate).getByRole('button', { name: 'Confirm issue' }))
     // While it saves, other flags and the decision wait.
-    expect(within(urgency).getByRole('button', { name: 'Accept' })).toBeDisabled()
+    expect(within(urgency).getByRole('button', { name: 'Confirm issue' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Reject…' })).toBeDisabled()
 
     finish(jsonResponse(detail()))
-    await waitFor(() => expect(within(screen.getAllByRole('article')[2]).getByRole('button', { name: 'Accept' })).toBeEnabled())
+    await waitFor(() => expect(within(screen.getAllByRole('article')[2]).getByRole('button', { name: 'Confirm issue' })).toBeEnabled())
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
   })
 
@@ -158,7 +158,7 @@ describe('SubmissionPage', () => {
     )
     renderPage()
 
-    await userEvent.click(within((await screen.findAllByRole('article'))[1]).getByRole('button', { name: 'Accept' }))
+    await userEvent.click(within((await screen.findAllByRole('article'))[1]).getByRole('button', { name: 'Confirm issue' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('updated to v2')
     await userEvent.click(screen.getByRole('button', { name: 'Reload' }))
 
@@ -194,7 +194,7 @@ describe('SubmissionPage', () => {
     renderPage()
 
     expect(await screen.findByText(/Found by the automatic pre-check/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Confirm issue' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Decision' })).not.toBeInTheDocument()
   })
 
