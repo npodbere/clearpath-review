@@ -1,0 +1,143 @@
+@use '../buttons';
+
+.card {
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.open {
+  border-left-color: var(--color-danger);
+}
+
+.accepted {
+  border-left-color: var(--color-warning);
+}
+
+.dismissed {
+  border-left-color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+}
+
+.selected {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.number {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.title {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.severity {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.high {
+  color: var(--color-danger);
+}
+
+.medium {
+  color: var(--color-warning);
+}
+
+.low {
+  color: var(--color-text-muted);
+}
+
+.where {
+  margin: var(--space-1) 0;
+  font-weight: 600;
+}
+
+.tag {
+  margin-left: var(--space-2);
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.text {
+  margin: var(--space-1) 0;
+  font-size: var(--text-sm);
+}
+
+.label {
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+
+.status {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.statusName {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.reason {
+  font-style: italic;
+}
+
+.saving {
+  color: var(--color-accent);
+}
+
+.error {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-danger);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.accept {
+  @include buttons.primary;
+}
+
+.secondary {
+  @include buttons.secondary;
+}
+
+.dismiss {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+
+  textarea {
+    width: 100%;
+    padding: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    font: inherit;
+    resize: vertical;
+  }
+}

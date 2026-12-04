@@ -1,0 +1,48 @@
+.copy {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  font-size: var(--text-lg);
+  line-height: 1.7;
+  white-space: pre-wrap; // line breaks and spacing exactly as submitted
+  overflow-wrap: anywhere;
+}
+
+.highlight {
+  display: inline;
+  padding: 0 1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 2px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.open {
+  background: var(--color-danger-bg);
+  border-bottom-color: var(--color-danger);
+}
+
+.accepted {
+  background: var(--color-warning-bg);
+  border-bottom-color: var(--color-warning);
+}
+
+.dismissed {
+  background: transparent;
+  border-bottom: 2px dotted var(--color-text-muted);
+}
+
+.selected {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.marker {
+  margin-left: 1px;
+  font-size: 0.65em;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
