@@ -14,9 +14,12 @@
   // One accent, for primary actions and focus
   --color-accent: #1f5fbf;
   --color-accent-text: #ffffff;
+  --color-accent-hover: #194f9f;
+  --color-accent-bg: #e8f0fb;
 
   // Meaning only
   --color-danger: #c0362c;   // open high-severity flags, errors
+  --color-danger-hover: #a12d25;
   --color-warning: #a35f00;  // overdue, needs attention
   --color-success: #1d7a3a;  // approved, ok
   --color-danger-bg: #fdeceb;

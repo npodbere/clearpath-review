@@ -1,0 +1,51 @@
+// Button styles shared by modules: `@use '../styles/buttons';` then `@include buttons.secondary;`.
+
+@mixin base {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+
+@mixin primary {
+  @include base;
+  color: var(--color-accent-text);
+  background: var(--color-accent);
+
+  &:hover:not(:disabled) {
+    background: var(--color-accent-hover);
+  }
+}
+
+@mixin secondary {
+  @include base;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+
+  &:hover:not(:disabled) {
+    background: var(--color-surface-muted);
+  }
+}
+
+@mixin danger {
+  @include base;
+  color: var(--color-accent-text);
+  background: var(--color-danger);
+
+  &:hover:not(:disabled) {
+    background: var(--color-danger-hover);
+  }
+}
