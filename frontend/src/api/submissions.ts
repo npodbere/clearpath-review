@@ -1,12 +1,39 @@
 import { api } from './client'
-import type { FlagDecision, SubmissionDecision, SubmissionDetail, SubmissionSummary } from './types'
+import type {
+  FlagDecision,
+  NewSubmission,
+  QueueFilters,
+  SubmissionDecision,
+  SubmissionDetail,
+  SubmissionSummary,
+  TabCounts,
+} from './types'
 
-export function listSubmissions(signal?: AbortSignal) {
-  return api<SubmissionSummary[]>('/api/submissions', { signal })
+/** "?tab=done&mine=true": only the filters that are set. */
+export function queryString(filters: QueueFilters): string {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== false) params.set(key, String(value))
+  }
+  const text = params.toString()
+  return text ? `?${text}` : ''
+}
+
+export function listSubmissions(filters: QueueFilters = {}, signal?: AbortSignal) {
+  return api<SubmissionSummary[]>(`/api/submissions${queryString(filters)}`, { signal })
+}
+
+/** How many match each tab with the other filters: the same query as the list, on the server. */
+export function countSubmissions(filters: Omit<QueueFilters, 'tab'> = {}, signal?: AbortSignal) {
+  return api<TabCounts>(`/api/submissions/counts${queryString(filters)}`, { signal })
 }
 
 export function getSubmission(id: number, signal?: AbortSignal) {
   return api<SubmissionDetail>(`/api/submissions/${id}`, { signal })
+}
+
+export function createSubmission(body: NewSubmission) {
+  return api<SubmissionDetail>('/api/submissions', { method: 'POST', body })
 }
 
 /** One flag at a time: each click saves. `expectedVersion` is the version on screen. */

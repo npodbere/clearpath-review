@@ -3,19 +3,22 @@
 // A 401 ends the session here, so the app sends you back to the picker with the reason.
 
 import { isExpired, sessionStore } from '../session/store'
-import type { ErrorBody } from './types'
+import type { ErrorBody, FieldError } from './types'
 
 export const SESSION_EXPIRED = 'Your session expired. Pick a person again.'
 
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
+  /** Per-field problems, for forms to show next to each field. */
+  readonly fields: FieldError[]
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, fields: FieldError[] = []) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.fields = fields
   }
 }
 
@@ -78,7 +81,8 @@ async function toApiError(response: Response): Promise<ApiError> {
     const body = (await response.json()) as Partial<ErrorBody>
     // FastAPI's own validation errors have a list in `detail`; only show strings to people.
     const message = typeof body.detail === 'string' ? body.detail : fallback
-    return new ApiError(response.status, body.code ?? 'error', message)
+    const fields = Array.isArray(body.errors) ? body.errors.filter((e) => typeof e?.field === 'string' && typeof e?.message === 'string') : []
+    return new ApiError(response.status, body.code ?? 'error', message, fields)
   } catch {
     return new ApiError(response.status, 'error', fallback)
   }

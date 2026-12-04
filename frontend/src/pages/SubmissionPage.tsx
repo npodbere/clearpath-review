@@ -73,7 +73,7 @@ export default function SubmissionPage() {
               Try again
             </button>
           )}
-          <Link to="/home">Back to all submissions</Link>
+          <Link to="/submissions">Back to all submissions</Link>
         </div>
       </div>
     )
@@ -118,7 +118,7 @@ export default function SubmissionPage() {
 
   return (
     <div className={styles.page}>
-      <Link to="/home" className={styles.back}>
+      <Link to="/submissions" className={styles.back}>
         ← All submissions
       </Link>
       <header className={styles.header}>

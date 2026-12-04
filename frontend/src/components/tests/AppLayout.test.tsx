@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
-import HomePage from '../../pages/HomePage'
+import QueuePage from '../../pages/QueuePage'
 import { sessionStore } from '../../session/store'
 import { jordanMarketer, jordanReviewer, jsonResponse, maya, samLendFinder, sessionFor } from '../../tests/fixtures'
 import AppLayout from '../AppLayout'
@@ -13,7 +13,7 @@ function renderApp() {
       <Routes>
         <Route path="/" element={<p>Picker</p>} />
         <Route element={<AppLayout />}>
-          <Route path="/home" element={<HomePage />} />
+          <Route path="/home" element={<QueuePage />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -23,7 +23,8 @@ function renderApp() {
 function stubMe(body: unknown, status = 200) {
   const fetchMock = vi.fn((url: string) => {
     if (url === '/api/me') return Promise.resolve(jsonResponse(body, status))
-    if (url === '/api/submissions') return Promise.resolve(jsonResponse([]))
+    if (url.startsWith('/api/submissions/counts')) return Promise.resolve(jsonResponse({ needs_review: 0, waiting: 0, done: 0 }))
+    if (url.startsWith('/api/submissions')) return Promise.resolve(jsonResponse([]))
     return Promise.resolve(jsonResponse({ ok: true }))
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -58,7 +59,7 @@ describe('AppLayout', () => {
     stubMe({ user: { id: 4, name: 'Jordan Lee' }, memberships: [jordanMarketer, jordanReviewer], acting_as: jordanMarketer })
     sessionStore.signIn(sessionFor(jordanMarketer, [jordanMarketer, jordanReviewer]))
     renderApp()
-    expect(screen.getByRole('heading', { name: 'Internal submissions' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'My submissions' })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /acting as Marketer. Change role/ }))
     await userEvent.click(await screen.findByRole('menuitemradio', { name: /Compliance reviewer/ }))

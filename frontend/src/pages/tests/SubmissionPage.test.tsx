@@ -9,12 +9,12 @@ import SubmissionPage from '../SubmissionPage'
 
 const priya = { membership_id: 3, user_id: 3, name: 'Priya Shah', role: 'marketer' as const, affiliate: null, description: '' }
 
-function renderPage(path = '/submissions/7') {
+function renderPage(path: string | { pathname: string; state: unknown } = '/submissions/7') {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/submissions/:id" element={<SubmissionPage />} />
-        <Route path="/home" element={<p>Home</p>} />
+        <Route path="/submissions" element={<p>Home</p>} />
       </Routes>
     </MemoryRouter>,
   )
