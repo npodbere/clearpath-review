@@ -16,4 +16,6 @@ services:
     ports: !reset []
     environment:
       DATABASE_URL: postgresql+psycopg://clearpath:clearpath@127.0.0.1:5433/clearpath
+      # Loopback only, like the database: on the host network, 0.0.0.0 would expose it to the LAN.
+      HOST: 127.0.0.1
       PORT: "8080"
