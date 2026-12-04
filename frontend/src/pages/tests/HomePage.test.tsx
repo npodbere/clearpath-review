@@ -56,9 +56,14 @@ describe('HomePage', () => {
     renderHome(maya)
 
     expect(screen.getByRole('heading', { level: 1, name: 'Your review work' })).toBeInTheDocument()
-    expect(await screen.findByRole('link', { name: 'Overdue: 2' })).toHaveAttribute('href', '/submissions?due=overdue')
-    expect(card('Overdue')).toHaveTextContent('1 to review, 1 waiting on changes')
-    expect(screen.getByRole('link', { name: 'Launching in 3 days, not approved: 3' })).toHaveAttribute('href', '/submissions?due=next_3_days')
+    // Due-date cards count both tabs; each part opens exactly its own list.
+    expect(await screen.findByRole('link', { name: 'Overdue: 1 to review' })).toHaveAttribute('href', '/submissions?due=overdue&tab=needs_review')
+    expect(screen.getByRole('link', { name: 'Overdue: 1 waiting on changes' })).toHaveAttribute('href', '/submissions?due=overdue&tab=waiting')
+    expect(card('Overdue')).toHaveTextContent('2')
+    expect(screen.getByRole('link', { name: 'Launching in 3 days, not approved: 2 to review' })).toHaveAttribute(
+      'href',
+      '/submissions?due=next_3_days&tab=needs_review',
+    )
     expect(screen.getByRole('link', { name: 'Updated since you reviewed: 1' })).toHaveAttribute('href', '/submissions?tab=needs_review&updated=1')
     expect(screen.getByRole('link', { name: 'To review: 4' })).toHaveAttribute('href', '/submissions?tab=needs_review')
     expect(screen.queryByRole('link', { name: 'Submit new copy' })).not.toBeInTheDocument()
@@ -78,6 +83,15 @@ describe('HomePage', () => {
     stubApi({}, { days: 30, total: 0, by_rule: [], by_partner: [] })
     renderHome(maya)
     expect(await screen.findByText('No confirmed issues in the last 30 days.')).toBeInTheDocument()
+  })
+
+  it('a part with nothing in it is not a link', async () => {
+    stubApi({ 'due=overdue': counts(0, 2) })
+    renderHome(maya)
+
+    expect(await screen.findByRole('link', { name: 'Overdue: 2 waiting on changes' })).toBeInTheDocument()
+    expect(within(card('Overdue')).getByText('0 to review')).not.toHaveAttribute('href')
+    expect(within(card('Overdue')).getAllByRole('link')).toHaveLength(1)
   })
 
   it('a card with nothing in it is not a link', async () => {
@@ -112,8 +126,11 @@ describe('HomePage', () => {
 
     expect(await screen.findByRole('link', { name: 'Needs your changes: 1' })).toHaveAttribute('href', '/submissions?tab=waiting')
     expect(screen.getByRole('link', { name: 'In review: 2' })).toHaveAttribute('href', '/submissions?tab=needs_review')
-    expect(await screen.findByRole('link', { name: 'Launching in 3 days, not approved: 2' })).toBeInTheDocument()
-    expect(card('Launching in 3 days, not approved')).toHaveTextContent('1 needs your changes, 1 in review')
+    expect(await screen.findByRole('link', { name: 'Launching in 3 days, not approved: 1 needs your changes' })).toHaveAttribute(
+      'href',
+      '/submissions?due=next_3_days&tab=waiting',
+    )
+    expect(screen.getByRole('link', { name: 'Launching in 3 days, not approved: 1 in review' })).toHaveAttribute('href', '/submissions?due=next_3_days&tab=needs_review')
     expect(screen.getByRole('link', { name: 'Submit new copy' })).toHaveAttribute('href', '/submissions/new')
     expect(screen.queryByRole('region', { name: /Recurring issues/ })).not.toBeInTheDocument()
     expect(fetchMock.mock.calls.map(([url]) => url).filter((u) => u.includes('insights'))).toEqual([])

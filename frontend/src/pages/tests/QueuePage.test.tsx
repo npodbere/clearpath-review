@@ -125,7 +125,8 @@ describe('QueuePage', () => {
   it('marks what changed since the reviewer last looked', async () => {
     stubApi([row({ updated_since_you_reviewed: true })])
     renderQueue(maya)
-    expect(await screen.findByText('Updated since you reviewed')).toBeInTheDocument()
+    const table = await screen.findByRole('table') // the marker, not the filter checkbox's label
+    expect(within(table).getByText('Updated since you reviewed')).toBeInTheDocument()
   })
 
   it('reviewers can list only what changed since they last reviewed, from the URL or the checkbox', async () => {
