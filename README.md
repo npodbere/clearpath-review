@@ -39,7 +39,7 @@ npm run dev
 ```
 
 Tests:
-- Backend: `cd backend && uv run pytest`. They use a separate `clearpath_test` database, created and migrated from scratch on each run, so they never touch the sample data.
+- Backend: `cd backend && uv run pytest`. They use a separate `clearpath_test` database, created and migrated from scratch on each run, so they never touch the sample data. Most use the first three sample submissions; `test_seed.py` checks the full set.
 - Frontend: `cd frontend && npm test` (Vitest and React Testing Library; the API is stubbed, so no servers are needed).
 
 Frontend layout: all styles live in `frontend/src/scss/` (tokens, mixins and global styles at its root; module files in `scss/components/` and `scss/pages/`, mirroring the code). Tests sit next to the code they test, in a `tests/` folder (e.g. `components/tests/`); shared test setup is in `src/tests/`.
@@ -146,6 +146,22 @@ Steps 1 and 2 and the demo reset exist only with `DEMO_MODE` on; without it they
 - **One transaction:** lock the submission, save the version (versions are never edited), run the pre-check, carry over decisions, log the event.
 - **Carry-over:** a decided flag on the previous version keeps its decision (who, when, why) when the same rule flags the same words **at the place those words moved to**. The old and new copy are compared character by character, so a decision follows its own occurrence (deleting the first "5.99%" never hands its decision to the second), and words that changed even partly get a fresh flag. It's marked "carried over" and can be reopened. A confirmed issue on unchanged words stays confirmed, so it still blocks approval.
 - **"What changed":** the detail includes `baseline`, the copy of the version to compare with. For a reviewer, that's the last version they acted on (a decision, a reopened flag or an internal note); for the submitter, the version the last review decision was made on. It's empty when there's nothing older to compare. The queue marks rows that are `updated_since_you_reviewed`.
+
+## Sample data
+`python -m app.seed` (and "Reset demo") loads 7 people in 9 roles and **13 submissions with their history**, so every screen has something to show. Each submission is played through the same code the API uses: submitted, flags decided, changes requested, resubmitted, approved or rejected (`backend/app/sample_stories.py`). So the flags come from the real rules, decisions carry over for real, and the history is the real audit trail. Dates are relative to today, so there's always something overdue and something launching soon.
+
+| Who | Submissions | Shows |
+|---|---|---|
+| Priya (marketer) | Spring email (in review), balance transfer email (waiting on her changes), rate check page (approved first time, one flag dismissed with a reason) | A marketer's whole week |
+| Jordan (marketer and reviewer) | Rewards card post (nothing flagged, still needs a person), homebuyer blog post (waiting on Jordan, launched yesterday: overdue) | Nobody reviews their own work: Alex reviews Jordan's |
+| Sam (LendFinder) | Landing page with many flags (launches tomorrow), $199/month ad (waiting on changes) | "Launching in 3 days, not approved", split by who it's waiting on |
+| Sam (RateScout) | Rates post: sent back by Alex, fixed, approved | Same person, other partner: different lists |
+| Taylor (CardCompare) | Comparison page: sent back, **resubmitted yesterday**; holiday email from three weeks ago (approved) | "Updated since you reviewed", what changed, a carried-over dismissal |
+| Morgan (HomeQualify) | Display ad (launched 2 days ago, not reviewed: overdue); "you've been approved" email (**rejected**) and its restart | Overdue, final decisions, starting again |
+
+Recurring issues then show 12 confirmed issues in the last 30 days, led by missing advertising disclosures, with CardCompare as the partner to coach first.
+
+To date the history, each step's rows are moved back after it runs. The versions and the audit trail refuse updates, so the seed lifts those two blocks for its own update and restores them in the same transaction; the app itself never edits history. The backend tests use only the first three submissions, just submitted, so they stay small and fixed.
 
 ## Data model
 Seven tables: `affiliate`, `app_user`, `membership` (a person can hold several roles, e.g. marketer and reviewer, or affiliate at two partners), `submission`, `submission_version`, `flag` and `review_event` (the audit trail).
