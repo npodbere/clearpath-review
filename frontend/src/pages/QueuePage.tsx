@@ -264,45 +264,49 @@ export default function QueuePage() {
             {!isReviewer && tab === 'waiting' && !filtered && ' When a reviewer asks for changes, it shows up here.'}
           </p>
         )}
+        {/* On a narrow screen the table scrolls inside its box, not the whole page; the box is
+            focusable so keyboard users can scroll it too. */}
         {list && list.length > 0 && (
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th scope="col">Submission</th>
-                <th scope="col">Status</th>
-                {isReviewer && <th scope="col">Open flags</th>}
-                <th scope="col">Launch</th>
-                <th scope="col">{isReviewer ? 'Submitted by' : 'Product'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((s) => (
-                <tr key={s.id}>
-                  <td>
-                    <Link to={`/submissions/${s.id}`}>{s.title}</Link>
-                    {isReviewer && s.yours && <span className={styles.yours}>Your submission</span>}
-                    {isReviewer && s.updated_since_you_reviewed && <span className={styles.updated}>Updated since you reviewed</span>}
-                  </td>
-                  <td>{isReviewer ? <StatusBadge status={s.status} /> : plainStatus(s)}</td>
-                  {isReviewer && <td>{s.open_flags === 0 ? 'None' : `${s.open_flags} of ${s.total_flags}`}</td>}
-                  <td>
-                    {formatDate(s.launch_date)}
-                    {s.overdue && <span className={styles.overdue}>Overdue</span>}
-                  </td>
-                  <td>
-                    {isReviewer ? (
-                      <>
-                        {s.submitted_by.name}
-                        {s.affiliate && <span className={styles.muted}> · {s.affiliate.name}</span>}
-                      </>
-                    ) : (
-                      `${PRODUCT[s.product]} · ${CHANNEL[s.channel]}`
-                    )}
-                  </td>
+          <div className={styles.tableScroll} tabIndex={0} role="region" aria-label="Submissions list">
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th scope="col">Submission</th>
+                  <th scope="col">Status</th>
+                  {isReviewer && <th scope="col">Open flags</th>}
+                  <th scope="col">Launch</th>
+                  <th scope="col">{isReviewer ? 'Submitted by' : 'Product'}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {list.map((s) => (
+                  <tr key={s.id}>
+                    <td>
+                      <Link to={`/submissions/${s.id}`}>{s.title}</Link>
+                      {isReviewer && s.yours && <span className={styles.yours}>Your submission</span>}
+                      {isReviewer && s.updated_since_you_reviewed && <span className={styles.updated}>Updated since you reviewed</span>}
+                    </td>
+                    <td>{isReviewer ? <StatusBadge status={s.status} /> : plainStatus(s)}</td>
+                    {isReviewer && <td>{s.open_flags === 0 ? 'None' : `${s.open_flags} of ${s.total_flags}`}</td>}
+                    <td>
+                      {formatDate(s.launch_date)}
+                      {s.overdue && <span className={styles.overdue}>Overdue</span>}
+                    </td>
+                    <td>
+                      {isReviewer ? (
+                        <>
+                          {s.submitted_by.name}
+                          {s.affiliate && <span className={styles.muted}> · {s.affiliate.name}</span>}
+                        </>
+                      ) : (
+                        `${PRODUCT[s.product]} · ${CHANNEL[s.channel]}`
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </section>
