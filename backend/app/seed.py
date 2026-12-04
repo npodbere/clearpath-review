@@ -3,24 +3,19 @@
     uv run python -m app.seed             # always: empties the tables and seeds again
     uv run python -m app.seed --if-empty  # only when there are no people yet (used on deploy)
 
-People, affiliates and memberships (the "Choose who you are" list), plus a few submissions
-created through the real submit flow, so their flags come from the actual rules. The full set
-of sample stories comes later.
+People, affiliates and memberships (the "Choose who you are" list), then the sample
+submissions with their history, played through the real code (app/sample_stories.py).
 
 All emails and websites use the reserved .example domain, so nothing points at a real company.
 """
 
 import sys
-from datetime import timedelta
-
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.auth import Actor
-from app.dates import today
 from app.db import SessionLocal
-from app.models import Affiliate, Base, Channel, Membership, Product, Role, User
-from app.submissions import NewSubmission, create_submission
+from app.models import Affiliate, Base, Membership, Role, Submission, User
+from app.sample_stories import core_stories, more_stories
 
 AFFILIATES = [
     ("LendFinder", "https://lendfinder.example"),
@@ -46,37 +41,16 @@ PEOPLE: list[tuple[str, str, list[tuple[Role, str | None]]]] = [
 # One line per picker entry, keyed by (email, role, affiliate name). Demo-only text: it describes
 # what each sample person is there to show, so it lives with the sample data, not in the schema.
 PICKER_DESCRIPTIONS: dict[tuple[str, Role, str | None], str] = {
-    ("maya.chen@clearpath.example", Role.REVIEWER, None): "Reviews everything in the queue.",
-    ("alex.rivera@clearpath.example", Role.REVIEWER, None): "Second reviewer: can review Jordan's work.",
-    ("priya.shah@clearpath.example", Role.MARKETER, None): "Internal marketer with submissions in every state.",
+    ("maya.chen@clearpath.example", Role.REVIEWER, None): "Reviews everything in the queue. Has a resubmission waiting for her and recurring issues to coach on.",
+    ("alex.rivera@clearpath.example", Role.REVIEWER, None): "Second reviewer: reviews Jordan's work, since nobody reviews their own.",
+    ("priya.shah@clearpath.example", Role.MARKETER, None): "Internal marketer: one in review, one waiting on her changes, one approved.",
     ("jordan.lee@clearpath.example", Role.MARKETER, None): "Same person, two roles: shows that people can't review their own work.",
     ("jordan.lee@clearpath.example", Role.REVIEWER, None): "Same person, two roles: shows that people can't review their own work.",
     ("sam@partners.example", Role.AFFILIATE, "LendFinder"): "Works for two partners: sees only LendFinder's work in this role.",
     ("sam@partners.example", Role.AFFILIATE, "RateScout"): "Works for two partners: sees only RateScout's work in this role.",
-    ("taylor@cardcompare.example", Role.AFFILIATE, "CardCompare"): "Affiliate partner: can't see other partners' work.",
-    ("morgan@homequalify.example", Role.AFFILIATE, "HomeQualify"): "Mortgage affiliate with the most compliance issues.",
+    ("taylor@cardcompare.example", Role.AFFILIATE, "CardCompare"): "Affiliate partner who resubmitted a page after review. Can't see other partners' work.",
+    ("morgan@homequalify.example", Role.AFFILIATE, "HomeQualify"): "Mortgage affiliate with the most issues: an overdue ad, and a rejected email started again.",
 }
-
-
-# (email, role, affiliate or None, title, product, channel, launch in N days, copy)
-SUBMISSIONS: list[tuple[str, Role, str | None, str, Product, Channel, int, str]] = [
-    (
-        "priya.shah@clearpath.example", Role.MARKETER, None,
-        "Spring debt consolidation email", Product.PERSONAL_LOAN, Channel.EMAIL, 2,
-        "Consolidate your debt this spring. Rates as low as 5.99%. Act now!\n"
-        "All loans are subject to credit approval.",
-    ),
-    (
-        "sam@partners.example", Role.AFFILIATE, "LendFinder",
-        "LendFinder personal loan landing page", Product.PERSONAL_LOAN, Channel.LANDING_PAGE, 1,
-        "Guaranteed approval with no credit check! Borrow up to $40,000 and pay just $199/month.",
-    ),
-    (
-        "jordan.lee@clearpath.example", Role.MARKETER, None,
-        "Rewards card social post", Product.CREDIT_CARD, Channel.SOCIAL, 6,
-        "Earn 2% cash back on every purchase with the ClearPath Rewards Card. See rates and fees.",
-    ),
-]
 
 
 def picker_description(email: str, role: Role, affiliate_name: str | None) -> str:
@@ -90,7 +64,9 @@ def reset(session: Session) -> None:
     session.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
 
 
-def seed(session: Session) -> None:
+def seed(session: Session, *, with_history: bool = True) -> None:
+    """Everything, from empty. `with_history=False` keeps only the first three submissions, just
+    submitted: the small, fixed data the backend tests are written against."""
     reset(session)
 
     affiliates = {name: Affiliate(name=name, website=site) for name, site in AFFILIATES}
@@ -105,24 +81,9 @@ def seed(session: Session) -> None:
 
     session.commit()
 
-    for email, role, affiliate, title, product, channel, days, copy in SUBMISSIONS:
-        membership = next(
-            m
-            for m in session.query(Membership).join(User).filter(User.email == email, Membership.role == role)
-            if (m.affiliate.name if m.affiliate else None) == affiliate
-        )
-        actor = Actor(
-            user_id=membership.user_id,
-            user_name=membership.user.name,
-            membership_id=membership.id,
-            role=membership.role,
-            affiliate_id=membership.affiliate_id,
-        )
-        create_submission(
-            session,
-            actor,
-            NewSubmission(title=title, product=product, channel=channel, launch_date=today() + timedelta(days=days), copy_text=copy),
-        )
+    core_stories(session)
+    if with_history:
+        more_stories(session)
 
 
 def seed_if_empty(session: Session) -> bool:
@@ -144,7 +105,8 @@ def main(argv: list[str] | None = None) -> None:
             seed(session)
         people = session.query(User).count()
         memberships = session.query(Membership).count()
-    print(f"Seeded {len(AFFILIATES)} affiliates, {people} people, {memberships} memberships, {len(SUBMISSIONS)} submissions.")
+        submissions = session.query(Submission).count()
+    print(f"Seeded {len(AFFILIATES)} affiliates, {people} people, {memberships} memberships, {submissions} submissions.")
 
 
 if __name__ == "__main__":

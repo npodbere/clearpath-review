@@ -11,7 +11,7 @@ from app.seed import seed
 
 @pytest.fixture
 def seeded(session):
-    seed(session)
+    seed(session, with_history=False)
     return session
 
 

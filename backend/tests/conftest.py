@@ -88,10 +88,10 @@ def session(test_engine) -> Iterator[Session]:
 
 @pytest.fixture
 def seeded(session):
-    """The demo data (people, roles and sample submissions), fresh for each test."""
+    """People, roles and the first three sample submissions (no history), fresh for each test."""
     from app.seed import seed
 
-    seed(session)
+    seed(session, with_history=False)
     return session
 
 
