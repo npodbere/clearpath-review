@@ -21,7 +21,7 @@ from app.models import (
     SubmissionVersion,
     Visibility,
 )
-from app.permissions import approve_check, can_see, review_check
+from app.permissions import approve_check, can_see, review_check, reviewer_check
 
 MAX_NOTE = 4_000
 
@@ -36,6 +36,13 @@ class SubmissionDecision(enum.StrEnum):
     APPROVE = "approve"
     REQUEST_CHANGES = "request_changes"
     REJECT = "reject"
+
+
+RESULT = {
+    SubmissionDecision.APPROVE: SubmissionStatus.APPROVED,
+    SubmissionDecision.REQUEST_CHANGES: SubmissionStatus.CHANGES_REQUESTED,
+    SubmissionDecision.REJECT: SubmissionStatus.REJECTED,
+}
 
 
 def _text(value: str | None) -> str | None:
@@ -121,6 +128,13 @@ def decide_submission(
     internal_note: str | None,
 ) -> None:
     submission = _lock_submission(session, actor, submission_id, not_found("submission_not_found", "Submission not found."))
+    if submission.status is RESULT[decision]:
+        # Already decided this way, e.g. a retry after the first response was lost: the same
+        # answer, with nothing new logged. The usual checks still apply.
+        reviewer_check(actor, submission).enforce()
+        _check_version(submission, expected_version_no)
+        session.rollback()  # release the lock
+        return
     review_check(actor, submission).enforce()
     _check_version(submission, expected_version_no)
     version = session.scalar(

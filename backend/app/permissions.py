@@ -64,12 +64,20 @@ class Allowed:
 YES = Allowed(True)
 
 
-def review_check(actor: Actor, submission: Submission) -> Allowed:
-    """May this actor decide flags and the submission right now?"""
+def reviewer_check(actor: Actor, submission: Submission) -> Allowed:
+    """Is this actor a reviewer who may review this submission at all (whatever its status)?"""
     if not actor.is_reviewer:
         return Allowed(False, "Only compliance reviewers can review.", "wrong_role")
     if actor.user_id in authors(submission):
         return Allowed(False, "You can't review your own work.", "own_work")
+    return YES
+
+
+def review_check(actor: Actor, submission: Submission) -> Allowed:
+    """May this actor decide flags and the submission right now?"""
+    reviewer = reviewer_check(actor, submission)
+    if not reviewer.allowed:
+        return reviewer
     if submission.status is not SubmissionStatus.IN_REVIEW:
         return Allowed(False, f"It's {submission.status.value.replace('_', ' ')}, not in review.", "not_in_review", 409)
     return YES

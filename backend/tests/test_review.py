@@ -3,11 +3,13 @@ request changes / reject), with every guard enforced on the server."""
 
 from datetime import timedelta
 
+import app.review
+
 import pytest
 from sqlalchemy import func, select
 
 from app.dates import today
-from app.models import EventType, Flag, ReviewEvent, Role, Submission, SubmissionStatus, SubmissionVersion
+from app.models import EventType, Flag, ReviewEvent, Role, Submission, SubmissionStatus, SubmissionVersion, User
 from tests.people import JORDAN_POST, PRIYA_EMAIL, SAM_LANDING, alex, as_, maya, priya, sam_lendfinder
 
 
@@ -189,6 +191,68 @@ def test_submission_decisions_check_role_own_work_and_version(client, seeded):
     assert_error(decide(client, as_(seeded, "Jordan Lee", Role.REVIEWER), JORDAN_POST, "approve"), 403, "own_work")
     assert_error(decide(client, maya(seeded), JORDAN_POST, "approve", version=3), 409, "stale_version")
     assert_error(decide(client, sam_lendfinder(seeded), PRIYA_EMAIL, "approve"), 404, "submission_not_found")
+
+
+def test_a_version_author_cannot_review_even_if_someone_else_submitted_it(client, seeded):
+    # Priya submitted it; Jordan wrote version 2. Jordan is out as a reviewer, Alex isn't.
+    sub = seeded.get(Submission, PRIYA_EMAIL)
+    jordan_user = seeded.scalar(select(User).where(User.name == "Jordan Lee"))
+    v2 = SubmissionVersion(submission_id=sub.id, version_no=2, copy_text="Rates from 5.99% APR. Act now!", created_by_id=jordan_user.id)
+    seeded.add(v2)
+    seeded.flush()
+    seeded.add(Flag(version_id=v2.id, source="rule", rule_code="URGENCY_NO_DATE", severity="medium", title="Urgency without an end date", explanation="x", suggested_fix="y", start_pos=22, end_pos=29, matched_text="Act now"))
+    sub.current_version_no = 2
+    seeded.commit()
+    flag_id = flags_of(seeded, PRIYA_EMAIL)[0].id
+    jordan_reviewer = as_(seeded, "Jordan Lee", Role.REVIEWER)
+
+    assert_error(decide_flag(client, jordan_reviewer, flag_id, "accept", version=2), 403, "own_work")
+    assert_error(decide(client, jordan_reviewer, PRIYA_EMAIL, "request_changes", shared="Fix it", version=2), 403, "own_work")
+    assert decide_flag(client, alex(seeded), flag_id, "accept", version=2).status_code == 200
+    assert decide(client, alex(seeded), PRIYA_EMAIL, "request_changes", version=2).status_code == 200
+
+
+def test_repeating_a_submission_decision_is_a_no_op(client, seeded):
+    first = decide(client, maya(seeded), JORDAN_POST, "approve", shared="Good to go")
+    again = decide(client, maya(seeded), JORDAN_POST, "approve", shared="Good to go")
+    assert (first.status_code, again.status_code) == (200, 200)
+    assert again.json()["status"] == "approved"
+    assert len(events(seeded, JORDAN_POST, EventType.APPROVED)) == 1
+    # A different decision after it's decided is still refused, and so is an outdated view.
+    assert_error(decide(client, maya(seeded), JORDAN_POST, "reject", shared="No"), 409, "not_in_review")
+    assert_error(decide(client, maya(seeded), JORDAN_POST, "approve", version=2), 409, "stale_version")
+    assert_error(decide(client, as_(seeded, "Jordan Lee", Role.REVIEWER), JORDAN_POST, "approve"), 403, "own_work")
+
+
+def _fail_audit_writes(monkeypatch):
+    def broken(*_, **__):
+        raise RuntimeError("audit write failed")
+
+    monkeypatch.setattr(app.review, "_event", broken)
+
+
+def test_a_flag_decision_that_fails_part_way_saves_nothing(client, seeded, monkeypatch):
+    flag = flags_of(seeded, PRIYA_EMAIL)[0]
+    before = seeded.scalar(select(func.count()).select_from(ReviewEvent))
+    _fail_audit_writes(monkeypatch)
+    with pytest.raises(RuntimeError):
+        decide_flag(client, maya(seeded), flag.id, "accept")
+    seeded.rollback()  # what the request's session does when it closes
+    seeded.expire_all()
+    restored = seeded.get(Flag, flag.id)
+    assert (restored.status.value, restored.decided_by_id, restored.decided_at) == ("open", None, None)
+    assert seeded.scalar(select(func.count()).select_from(ReviewEvent)) == before
+
+
+def test_a_submission_decision_that_fails_part_way_saves_nothing(client, seeded, monkeypatch):
+    before = seeded.scalar(select(func.count()).select_from(ReviewEvent))
+    _fail_audit_writes(monkeypatch)
+    with pytest.raises(RuntimeError):
+        decide(client, maya(seeded), JORDAN_POST, "approve")
+    seeded.rollback()
+    seeded.expire_all()
+    assert seeded.get(Submission, JORDAN_POST).status is SubmissionStatus.IN_REVIEW
+    assert seeded.scalar(select(func.count()).select_from(ReviewEvent)) == before
 
 
 def test_a_refused_decision_changes_nothing(client, seeded):
