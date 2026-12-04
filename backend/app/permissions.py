@@ -111,6 +111,16 @@ def update_check(actor: Actor, submission: Submission) -> Allowed:
     return YES
 
 
+def start_again_check(actor: Actor, submission: Submission) -> Allowed:
+    """Start a new submission from this one's copy: only once it's rejected (final). Anyone on the
+    submitting side who can see it may; the new submission is theirs."""
+    if actor.is_reviewer:
+        return Allowed(False, "Reviewers don't submit marketing.", "wrong_role")
+    if submission.status is not SubmissionStatus.REJECTED:
+        return Allowed(False, "Only a rejected submission can be started again from its copy.", "not_rejected", 409)
+    return YES
+
+
 def allowed_actions(actor: Actor, submission: Submission, flags: Iterable[Flag]) -> dict[str, Allowed]:
     """What this actor may do now, each with the reason when they can't."""
     review = review_check(actor, submission)
@@ -120,6 +130,7 @@ def allowed_actions(actor: Actor, submission: Submission, flags: Iterable[Flag])
         "request_changes": review,
         "reject": review,
         "update": update_check(actor, submission),
+        "start_again": start_again_check(actor, submission),
     }
 
 

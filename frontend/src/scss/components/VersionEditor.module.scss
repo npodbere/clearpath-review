@@ -42,6 +42,14 @@
   color: var(--color-danger);
 }
 
+.blocked {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+}
+
 .error {
   margin: 0;
   padding: var(--space-2) var(--space-3);

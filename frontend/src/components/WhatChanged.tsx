@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { diffWords } from '../review/diff'
 import styles from '../scss/components/WhatChanged.module.scss'
 
@@ -6,12 +7,13 @@ type Props = { fromVersion: number; toVersion: number; before: string; after: st
 /** Word-level changes between two versions. Added and removed text use <ins>/<del>, a color,
  * and a text label read by screen readers, so the change never depends on color alone. */
 export default function WhatChanged({ fromVersion, toVersion, before, after, heading }: Props) {
+  const headingId = useId()
   const parts = diffWords(before, after)
   const added = parts.filter((p) => p.kind === 'added').length
   const removed = parts.filter((p) => p.kind === 'removed').length
   return (
-    <section className={styles.panel} aria-labelledby="what-changed-heading">
-      <h2 id="what-changed-heading" className={styles.heading}>
+    <section className={styles.panel} aria-labelledby={headingId}>
+      <h2 id={headingId} className={styles.heading}>
         {heading} · v{fromVersion} → v{toVersion}
       </h2>
       <p className={styles.summary}>

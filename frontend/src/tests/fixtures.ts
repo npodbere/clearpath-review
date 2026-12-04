@@ -106,6 +106,7 @@ export function detail(overrides: Partial<SubmissionDetail> = {}): SubmissionDet
       request_changes: allowed,
       reject: allowed,
       update: { allowed: false, reason: "Reviewers don't edit submissions." },
+      start_again: { allowed: false, reason: "Reviewers don't submit marketing." },
     },
     baseline: null,
     ...overrides,

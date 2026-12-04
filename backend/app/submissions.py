@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.auth import Actor
 from app.dates import today
-from app.errors import ApiError, conflict, not_found, unprocessable
+from app.errors import ApiError, not_found, unprocessable
 from app.models import (
     Channel,
     EventType,
@@ -22,7 +22,7 @@ from app.models import (
     SubmissionVersion,
     Visibility,
 )
-from app.permissions import can_see, visible_submissions
+from app.permissions import can_see, start_again_check, visible_submissions
 from app.rules import run_rules
 
 MAX_TITLE = 200
@@ -50,9 +50,7 @@ def create_submission(session: Session, actor: Actor, data: NewSubmission, *, al
     if not allow_past_launch and data.launch_date < today():
         raise unprocessable("launch_date_past", "The launch date can't be in the past.")
     if data.based_on_submission_id is not None:
-        original = get_visible_submission(session, actor, data.based_on_submission_id)
-        if original.status is not SubmissionStatus.REJECTED:
-            raise conflict("not_rejected", "Only a rejected submission can be started again from its copy.")
+        start_again_check(actor, get_visible_submission(session, actor, data.based_on_submission_id)).enforce()
 
     submission = Submission(
         title=title,
