@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import Actor
-from app.errors import ApiError, conflict, not_found, unprocessable
+from app.errors import conflict, not_found, unprocessable
 from app.models import (
     EventType,
     Flag,
@@ -21,7 +21,8 @@ from app.models import (
     SubmissionVersion,
     Visibility,
 )
-from app.permissions import approve_check, can_see, review_check, reviewer_check
+from app.permissions import approve_check, review_check, reviewer_check
+from app.submissions import lock_visible_submission as _lock_submission
 
 MAX_NOTE = 4_000
 
@@ -48,17 +49,6 @@ RESULT = {
 def _text(value: str | None) -> str | None:
     """A note as written, or None when it's empty or only whitespace."""
     return value.strip() if value and value.strip() else None
-
-
-def _lock_submission(session: Session, actor: Actor, submission_id: int, missing: ApiError) -> Submission:
-    """The submission, locked until this transaction ends, or 404 if it doesn't exist or this
-    actor may not see it."""
-    submission = session.scalar(
-        select(Submission).where(Submission.id == submission_id).with_for_update().execution_options(populate_existing=True)
-    )
-    if submission is None or not can_see(actor, submission):
-        raise missing
-    return submission
 
 
 def _check_version(submission: Submission, expected_version_no: int) -> None:
