@@ -1,0 +1,58 @@
+# CodeRabbit review settings.
+# Checkpoints that touch both sides are split into a backend PR and a frontend PR,
+# so each review stays focused. These instructions tell CodeRabbit what matters per area.
+language: en-US
+
+reviews:
+  profile: assertive
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    drafts: false
+
+  # Generated or vendored files: not worth reviewing line by line.
+  path_filters:
+    - "!**/uv.lock"
+    - "!**/package-lock.json"
+    - "!frontend/dist/**"
+
+  path_instructions:
+    - path: "backend/**/*.py"
+      instructions: |
+        This is the API for a compliance review tool, so correctness and permissions matter most.
+        - Every permission rule must be enforced on the server, never only in the UI: role checks,
+          affiliate data isolation, "no one reviews their own work" (compared by person, not role),
+          and "no approval while any flag on the current version is open".
+        - Writes that belong together (a new version, its flags, carried-over decisions and the audit
+          event) must happen in one database transaction.
+        - Versions are never edited after creation; the audit trail (review_event) is append-only.
+        - Status codes are deliberate: 401 no/invalid token, 403 not allowed, 404 not found (also for
+          another affiliate's data), 409 stale version / identical text / open flags, 422 bad input.
+        - Flag positions (start/end) must point at the original text, after normalization is mapped back.
+        - Point out missing tests for any rule above.
+    - path: "backend/alembic/**"
+      instructions: |
+        Migrations must be reversible where practical and must match the SQLAlchemy models.
+        Check constraints, foreign keys and indexes on columns used for filtering (status, launch_date,
+        affiliate_id, version_id).
+    - path: "frontend/src/**/*.{ts,tsx}"
+      instructions: |
+        React + TypeScript UI for compliance reviewers, marketers and affiliates.
+        - The UI only displays what the API allows (allowed actions and reasons come from the API);
+          flag any permission logic duplicated in the client.
+        - Every data view needs loading, empty and error states.
+        - Accessibility: keyboard use, focus handling in dialogs, labels on form fields, and color
+          never as the only signal (statuses also need text).
+        - Filters belong in the URL so links, refresh and the back button work.
+        - No `any` types; keep API types in one place.
+    - path: "frontend/src/**/*.scss"
+      instructions: |
+        Styling is SCSS Modules on top of design tokens in src/styles/_tokens.scss.
+        Flag hard-coded colors, spacing or font sizes that should use a token, and global selectors
+        inside module files.
+
+chat:
+  auto_reply: true

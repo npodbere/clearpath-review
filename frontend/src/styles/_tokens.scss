@@ -1,0 +1,43 @@
+// Design tokens: the only place colors, spacing and type sizes are defined.
+// Components read these CSS variables, so the whole app stays consistent.
+// Direction: a dense, neutral work tool (think a code review UI), with color reserved for meaning.
+
+:root {
+  // Surfaces and text
+  --color-bg: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f0f2f5;
+  --color-border: #d9dde3;
+  --color-text: #1c2128;
+  --color-text-muted: #5b6470;
+
+  // One accent, for primary actions and focus
+  --color-accent: #1f5fbf;
+  --color-accent-text: #ffffff;
+
+  // Meaning only
+  --color-danger: #c0362c;   // open high-severity flags, errors
+  --color-warning: #a35f00;  // overdue, needs attention
+  --color-success: #1d7a3a;  // approved, ok
+  --color-danger-bg: #fdeceb;
+  --color-warning-bg: #fff4e0;
+  --color-success-bg: #e7f5ec;
+
+  // Spacing scale (4px base)
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  // Type
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+
+  --radius: 6px;
+}
