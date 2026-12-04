@@ -85,6 +85,18 @@ Steps 1 and 2 and the demo reset exist only with `DEMO_MODE` on; without it they
 - **Bad input is a 422** with a readable `detail`, a `code` (`title_blank`, `copy_blank`, `launch_date_past`, `invalid_input`) and, for field errors, the field name. The copy is stored exactly as written, because highlights point at character positions in it.
 - **Dates** ("today", "overdue") are in Pacific time, not the server's clock.
 
+## Review decisions
+| Endpoint | What |
+|---|---|
+| `POST /api/flags/{id}/decision` | `accept`, `dismiss` (a reason is required) or `reopen` one flag. One call per flag, so the screen autosaves; repeating a decision changes nothing and isn't logged twice |
+| `POST /api/submissions/{id}/decision` | `approve`, `request_changes` or `reject`, with an optional shared note (the submitter sees it) and internal note (staff only) |
+
+- **Approve needs every flag dismissed.** An accepted flag is a confirmed problem, so the reviewer requests changes instead (409 `flags_open` / `flags_accepted`). Zero flags still needs a person to approve.
+- **Request changes** needs an accepted flag or a shared note, so the submitter knows what to fix; **reject** needs a shared note with the reason. Rejected is final.
+- **Every decision is checked on the server:** reviewer role (403 `wrong_role`), not your own work, by person (403 `own_work`), still in review (409 `not_in_review`), and the version you're looking at is still current (409 `stale_version`, "updated to v2, reload").
+- **The submission row is locked during a decision,** so two reviewers can't decide on a stale view at once, and the audit events are written in the same transaction.
+- **What submitters see:** accepted flags, decisions and shared notes. Dismissals show as dismissed; the reason and internal notes stay internal (hidden from affiliates).
+
 ## Data model
 Seven tables: `affiliate`, `app_user`, `membership` (a person can hold several roles, e.g. marketer and reviewer, or affiliate at two partners), `submission`, `submission_version`, `flag` and `review_event` (the audit trail).
 
