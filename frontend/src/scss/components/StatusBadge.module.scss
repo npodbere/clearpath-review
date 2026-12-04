@@ -1,0 +1,31 @@
+.badge {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.7;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+}
+
+.in_review {
+  color: var(--color-accent);
+  background: var(--color-accent-bg);
+}
+
+.changes_requested {
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+}
+
+.approved {
+  color: var(--color-success);
+  background: var(--color-success-bg);
+}
+
+.rejected {
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
