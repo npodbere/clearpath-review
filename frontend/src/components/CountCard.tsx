@@ -71,7 +71,7 @@ export default function CountCard({ spec, role }: { spec: CountCardSpec; role: R
       {count !== null && count > 0 && !spec.parts && (
         <Link to={to} className={styles.link} aria-label={`${spec.title}: ${count}`}>
           <span className={styles.number}>{count}</span>
-          <span className={styles.open}>Open the list →</span>
+          <span className={styles.open}>Open the list&nbsp;→</span>
         </Link>
       )}
       {counts && count !== null && count > 0 && spec.parts && (
@@ -85,7 +85,7 @@ export default function CountCard({ spec, role }: { spec: CountCardSpec; role: R
                 <li key={tab}>
                   {n > 0 ? (
                     <Link to={`/submissions?${new URLSearchParams({ ...spec.params, tab }).toString()}`} aria-label={`${spec.title}: ${text}`}>
-                      {text} →
+                      {text}&nbsp;→
                     </Link>
                   ) : (
                     <span className={styles.muted}>{text}</span>
