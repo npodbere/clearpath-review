@@ -74,11 +74,12 @@ MONTH_NUMBERS = {name: i for i, name in enumerate(("jan", "feb", "mar", "apr", "
 
 class EndDate:
     """An end date that could exist: "May 31", "Dec. 1st", "12/31", "12/31/2026", "31 December".
-    "Dec 45", "13/45" and "Feb 30" look like dates but don't count."""
+    "Dec 45", "13/45" and "Feb 30" look like dates but don't count, and neither do fractions in a
+    discount ("1/2 off", "1/2 price")."""
 
     PATTERN = regex(
         rf"(?<!\w)(?P<month_a>{MONTH})\.? (?P<day_a>\d{{1,2}})(?:st|nd|rd|th)?(?!\d)"
-        r"|(?<![\d/])(?P<month_b>\d{1,2})/(?P<day_b>\d{1,2})(?:/\d{2,4})?(?![\d/])"
+        r"|(?<![\d/])(?P<month_b>\d{1,2})/(?P<day_b>\d{1,2})(?:/\d{2,4})?(?![\d/])(?! ?(?:off|price)\b)"
         rf"|(?<!\d)(?P<day_c>\d{{1,2}})(?:st|nd|rd|th)? (?:of )?(?P<month_c>{MONTH})(?!\w)"
     )
 
