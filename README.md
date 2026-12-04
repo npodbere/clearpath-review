@@ -89,7 +89,7 @@ In the app:
   - Overdue and work waiting on you are highlighted in amber when above zero; an empty card says "Nothing here" and isn't a link. A card that fails to load offers "Try again" without affecting the others.
 - **The list** (`/submissions`) is the queue for reviewers and "My submissions" for marketers and affiliates, worded for each. Tabs show counts (Needs review / Waiting on submitter / Done, or Needs your changes / In review / Done), with filters for launch date, product, channel and, for reviewers, partner and "Updated since you reviewed". **Every filter lives in the URL**, so back, refresh and shared links work; unknown values are ignored. Reviewers see "Your submission" on their own work. Submitters see where things stand in plain words ("Changes requested – 2 issues to fix").
 - **Submitting** (`/submissions/new`) checks required fields first, shows the server's reasons next to the fields they belong to, then opens the new submission with its pre-check flags already listed, so they can be fixed before a reviewer looks.
-- **The review screen** (`/submissions/:id`) shows the copy exactly as written, with each flagged phrase highlighted and numbered (color is never the only signal). Clicking a highlight selects its flag. Reviewers accept, dismiss (with a reason) or reopen each flag, which saves right away, then approve, request changes or reject in a dialog with shared and internal notes. Disabled buttons show the server's reason. If the submission changed meanwhile, the screen asks to reload. Submitters see the same page read-only, with the pre-check results as soon as they submit.
+- **The review screen** (`/submissions/:id`) shows the copy exactly as written, with each flagged phrase highlighted and numbered (color is never the only signal). Clicking a highlight selects its flag. Reviewers mark each flag **"Confirm issue"** or **"Not an issue…"** (with a reason), or reopen it, which saves right away, then approve, request changes or reject in a dialog with shared and internal notes. Disabled buttons show the server's reason. If the submission changed meanwhile, the screen asks to reload. Submitters see the same page read-only, with the pre-check results as soon as they submit.
 - **Fixing and resubmitting:** the submitter edits the copy on the same page ("Resubmit with changes" after a change request, "Update copy" otherwise) and saves a new version; the pre-check runs again and the page says how many issues it found and how many kept their earlier decision. If a newer version was saved while they were editing (say, in another tab), the draft is kept, the page shows what that version changed, and nothing is saved until they choose to keep their draft (replacing it) or discard it and edit the latest. A reviewer coming back sees "Updated to v2 since you last reviewed (v1)" and **a word-level "What changed" view** (added and removed text marked with `<ins>`/`<del>`, color and a label, never color alone); the submitter sees their own changes since the review the same way. The queue marks submissions "Updated since you reviewed". A rejected submission offers "Start a new submission from this copy", prefilled and linked to the original (the server says when that's allowed, as `allowed_actions.start_again`).
 
 The demo stores the token where page scripts can read it. In production the session would be an `HttpOnly` cookie from SSO.
@@ -121,16 +121,18 @@ Steps 1 and 2 and the demo reset exist only with `DEMO_MODE` on; without it they
 - **Dates** ("today", "overdue") are in Pacific time, not the server's clock.
 
 ## Review decisions
+The screens say **"Confirm issue"** and **"Not an issue"**; the API keeps `accept` and `dismiss`. ("Accept" read as "this copy is acceptable", the opposite of what it meant.)
+
 | Endpoint | What |
 |---|---|
-| `POST /api/flags/{id}/decision` | `accept`, `dismiss` (a reason is required) or `reopen` one flag. One call per flag, so the screen autosaves; repeating a decision changes nothing and isn't logged twice |
+| `POST /api/flags/{id}/decision` | `accept` (shown as "Confirm issue"), `dismiss` ("Not an issue", a reason is required) or `reopen` one flag. One call per flag, so the screen autosaves; repeating a decision changes nothing and isn't logged twice |
 | `POST /api/submissions/{id}/decision` | `approve`, `request_changes` or `reject`, with an optional shared note (the submitter sees it) and internal note (staff only) |
 
-- **Approve needs every flag dismissed.** An accepted flag is a confirmed problem, so the reviewer requests changes instead (409 `flags_open` / `flags_accepted`). Zero flags still needs a person to approve.
-- **Request changes** needs an accepted flag or a shared note, so the submitter knows what to fix; **reject** needs a shared note with the reason. Rejected is final.
+- **Approve needs every flag marked "not an issue".** A confirmed issue (`accepted`) is a problem to fix, so the reviewer requests changes instead (409 `flags_open` / `flags_accepted`). Zero flags still needs a person to approve.
+- **Request changes** needs a confirmed issue or a shared note, so the submitter knows what to fix; **reject** needs a shared note with the reason. Rejected is final.
 - **Every decision is checked on the server:** reviewer role (403 `wrong_role`), not your own work, by person (403 `own_work`), still in review (409 `not_in_review`), and the version you're looking at is still current (409 `stale_version`, "updated to v2, reload").
 - **The submission row is locked during a decision,** so two reviewers can't decide on a stale view at once, and the audit events are written in the same transaction.
-- **What submitters see:** accepted flags, decisions and shared notes. Dismissals show as dismissed; the reason and internal notes stay internal (hidden from affiliates).
+- **What submitters see:** confirmed issues, decisions and shared notes. Flags marked "not an issue" show as such; the reason and internal notes stay internal (hidden from affiliates).
 
 ## Versions: fix and resubmit
 `POST /api/submissions/{id}/versions` with `{copy_text, expected_version_no}`: the submitter, in the role they submitted with, saves a new version of the copy. Only the copy changes; title, product, channel and launch date stay (a different piece is a new submission).
