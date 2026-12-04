@@ -8,13 +8,17 @@ type Props = {
   number: number
   selected: boolean
   canDecide: boolean
+  /** This flag is saving. */
   pending: boolean
+  /** Some flag is saving: decisions wait, so saves never overlap. */
+  busy: boolean
   error: string | null
   onSelect: () => void
-  onDecide: (decision: FlagDecision, reason?: string) => void
+  /** Resolves true when saved. */
+  onDecide: (decision: FlagDecision, reason?: string) => Promise<boolean>
 }
 
-export default function FlagCard({ flag, number, selected, canDecide, pending, error, onSelect, onDecide }: Props) {
+export default function FlagCard({ flag, number, selected, canDecide, pending, busy, error, onSelect, onDecide }: Props) {
   const ref = useRef<HTMLElement>(null)
   const [dismissing, setDismissing] = useState(false)
   const [reason, setReason] = useState('')
@@ -24,10 +28,12 @@ export default function FlagCard({ flag, number, selected, canDecide, pending, e
     if (selected) ref.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
   }, [selected])
 
-  function saveDismissal() {
-    onDecide('dismiss', reason.trim())
-    setDismissing(false)
-    setReason('')
+  async function saveDismissal() {
+    // Keep the reason and the form if the save fails, so nothing typed is lost.
+    if (await onDecide('dismiss', reason.trim())) {
+      setDismissing(false)
+      setReason('')
+    }
   }
 
   return (
@@ -35,14 +41,16 @@ export default function FlagCard({ flag, number, selected, canDecide, pending, e
       ref={ref}
       className={`${styles.card} ${styles[flag.status]} ${selected ? styles.selected : ''}`}
       aria-labelledby={`flag-${flag.id}-title`}
-      onClick={onSelect}
     >
       <header className={styles.head}>
         <span className={styles.number} aria-hidden="true">
           {number}
         </span>
         <h3 id={`flag-${flag.id}-title`} className={styles.title}>
-          {flag.title}
+          {/* A real button, so a flag can be selected (and its words highlighted) by keyboard. */}
+          <button type="button" className={styles.select} onClick={onSelect} aria-pressed={selected}>
+            {flag.title}
+          </button>
         </h3>
         <span className={`${styles.severity} ${styles[flag.severity]}`}>{SEVERITY[flag.severity]}</span>
       </header>
@@ -71,19 +79,19 @@ export default function FlagCard({ flag, number, selected, canDecide, pending, e
       )}
 
       {canDecide && !dismissing && (
-        <div className={styles.actions} onClick={(e) => e.stopPropagation()}>
+        <div className={styles.actions}>
           {flag.status !== 'accepted' && (
-            <button type="button" className={styles.accept} disabled={pending} onClick={() => onDecide('accept')}>
+            <button type="button" className={styles.accept} disabled={busy} onClick={() => void onDecide('accept')}>
               Accept
             </button>
           )}
           {flag.status !== 'dismissed' && (
-            <button type="button" className={styles.secondary} disabled={pending} onClick={() => setDismissing(true)}>
+            <button type="button" className={styles.secondary} disabled={busy} onClick={() => setDismissing(true)}>
               Dismiss…
             </button>
           )}
           {flag.status !== 'open' && (
-            <button type="button" className={styles.secondary} disabled={pending} onClick={() => onDecide('reopen')}>
+            <button type="button" className={styles.secondary} disabled={busy} onClick={() => void onDecide('reopen')}>
               Reopen
             </button>
           )}
@@ -93,10 +101,9 @@ export default function FlagCard({ flag, number, selected, canDecide, pending, e
       {canDecide && dismissing && (
         <form
           className={styles.dismiss}
-          onClick={(e) => e.stopPropagation()}
           onSubmit={(e) => {
             e.preventDefault()
-            if (reason.trim()) saveDismissal()
+            if (reason.trim() && !busy) void saveDismissal()
           }}
         >
           <label htmlFor={reasonId} className={styles.label}>
@@ -104,10 +111,10 @@ export default function FlagCard({ flag, number, selected, canDecide, pending, e
           </label>
           <textarea id={reasonId} value={reason} onChange={(e) => setReason(e.target.value)} rows={2} autoFocus />
           <div className={styles.actions}>
-            <button type="submit" className={styles.accept} disabled={!reason.trim() || pending}>
-              Dismiss flag
+            <button type="submit" className={styles.accept} disabled={!reason.trim() || busy}>
+              {pending ? 'Saving…' : 'Dismiss flag'}
             </button>
-            <button type="button" className={styles.secondary} onClick={() => setDismissing(false)}>
+            <button type="button" className={styles.secondary} disabled={pending} onClick={() => setDismissing(false)}>
               Cancel
             </button>
           </div>

@@ -6,7 +6,6 @@
   border-left: 4px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-surface);
-  cursor: pointer;
 }
 
 .open {
@@ -43,6 +42,20 @@
   flex: 1;
   margin: 0;
   font-size: var(--text-md);
+}
+
+.select {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
 }
 
 .severity {
