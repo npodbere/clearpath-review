@@ -212,6 +212,21 @@ def test_a_version_author_cannot_review_even_if_someone_else_submitted_it(client
     assert decide(client, alex(seeded), PRIYA_EMAIL, "request_changes", version=2).status_code == 200
 
 
+def test_a_retried_flag_decision_succeeds_after_the_review_moved_on(client, seeded):
+    flag = flags_of(seeded, PRIYA_EMAIL)[0]
+    assert decide_flag(client, maya(seeded), flag.id, "accept").status_code == 200
+    assert decide(client, maya(seeded), PRIYA_EMAIL, "request_changes").status_code == 200
+    # The first "accept" response was lost; the browser sends it again.
+    retry = decide_flag(client, maya(seeded), flag.id, "accept")
+    assert retry.status_code == 200
+    assert next(f for f in retry.json()["flags"] if f["id"] == flag.id)["status"] == "accepted"
+    assert len(events(seeded, PRIYA_EMAIL, EventType.FLAG_ACCEPTED)) == 1
+    # Changing the flag now is refused, and the usual checks still apply to a retry.
+    assert_error(decide_flag(client, maya(seeded), flag.id, "reopen"), 409, "not_in_review")
+    assert_error(decide_flag(client, priya(seeded), flag.id, "accept"), 403, "wrong_role")
+    assert_error(decide_flag(client, maya(seeded), flag.id, "accept", version=2), 409, "stale_version")
+
+
 def test_repeating_a_submission_decision_is_a_no_op(client, seeded):
     first = decide(client, maya(seeded), JORDAN_POST, "approve", shared="Good to go")
     again = decide(client, maya(seeded), JORDAN_POST, "approve", shared="Good to go")
