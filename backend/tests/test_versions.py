@@ -261,3 +261,28 @@ def test_queue_marks_what_was_updated_since_you_reviewed(client, seeded):
     assert marker(maya(seeded)) is True
     assert marker(alex(seeded)) is False  # never reviewed it
     assert next(r for r in client.get("/api/submissions", headers=priya(seeded)).json() if r["id"] == PRIYA_EMAIL)["updated_since_you_reviewed"] is False
+
+
+def test_copies_are_compared_only_when_a_positioned_decision_needs_it(client, seeded, monkeypatch):
+    calls = []
+    real = app.versions.SequenceMatcher
+
+    def spy(*args, **kwargs):
+        calls.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(app.versions, "SequenceMatcher", spy)
+    # No decisions yet: nothing to align.
+    new_version(client, priya(seeded), PRIYA_EMAIL, V1 + " One.")
+    assert calls == []
+    # A whole-copy decision carries by rule: still nothing to align.
+    disclosure = next(f for f in flags_of(seeded, SAM_LANDING) if f.rule_code == "AFFILIATE_DISCLOSURE")
+    decide_flag(client, maya(seeded), disclosure.id, "accept")
+    copy = seeded.get(Submission, SAM_LANDING).versions[0].copy_text
+    assert flag(new_version(client, sam_lendfinder(seeded), SAM_LANDING, copy + " Apply today.").json(), "AFFILIATE_DISCLOSURE")["status"] == "accepted"
+    assert calls == []
+    # A decision on specific words needs the comparison.
+    rate = next(f for f in flags_of(seeded, PRIYA_EMAIL) if f.rule_code == "RATE_NEEDS_APR")
+    decide_flag(client, maya(seeded), rate.id, "dismiss", "Fine", version=2)
+    new_version(client, priya(seeded), PRIYA_EMAIL, V1 + " Two.", version=2)
+    assert calls == [1]
