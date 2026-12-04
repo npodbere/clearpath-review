@@ -124,6 +124,7 @@
 }
 
 .yours,
+.updated,
 .overdue {
   margin-left: var(--space-2);
   padding: 0 var(--space-1);
@@ -177,4 +178,9 @@
   padding-bottom: var(--space-1);
   font-size: var(--text-sm);
   color: var(--color-danger);
+}
+
+.updated {
+  color: var(--color-accent);
+  background: var(--color-accent-bg);
 }

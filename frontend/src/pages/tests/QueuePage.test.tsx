@@ -122,6 +122,12 @@ describe('QueuePage', () => {
     expect(urls(fetchMock)).toContain('/api/submissions?tab=needs_review')
   })
 
+  it('marks what changed since the reviewer last looked', async () => {
+    stubApi([row({ updated_since_you_reviewed: true })])
+    renderQueue(maya)
+    expect(await screen.findByText('Updated since you reviewed')).toBeInTheDocument()
+  })
+
   it("labels a reviewer's own submission", async () => {
     stubApi([row({ yours: true })])
     renderQueue(jordanReviewer)

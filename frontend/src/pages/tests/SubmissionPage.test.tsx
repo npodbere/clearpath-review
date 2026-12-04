@@ -1,13 +1,17 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import type { SubmissionDetail } from '../../api/types'
 import { sessionStore } from '../../session/store'
-import { detail, flag, jsonResponse, maya, sessionFor } from '../../tests/fixtures'
+import { COPY, detail, flag, jsonResponse, maya, sessionFor } from '../../tests/fixtures'
 import SubmissionPage from '../SubmissionPage'
 
 const priya = { membership_id: 3, user_id: 3, name: 'Priya Shah', role: 'marketer' as const, affiliate: null, description: '' }
+
+function StateOf() {
+  return <p data-testid="state">{JSON.stringify(useLocation().state)}</p>
+}
 
 function renderPage(path: string | { pathname: string; state: unknown } = '/submissions/7') {
   return render(
@@ -199,6 +203,84 @@ describe('SubmissionPage', () => {
     stubApi(detail())
     renderPage({ pathname: '/submissions/7', state: { justSubmitted: true } })
     expect(await screen.findByText(/Submitted for review. The pre-check found 3 possible issues/)).toBeInTheDocument()
+  })
+
+  it('shows a reviewer what changed since they last reviewed', async () => {
+    sessionStore.signIn(sessionFor(maya))
+    stubApi(
+      detail({
+        current_version: { ...detail().current_version, version_no: 2, copy_text: 'Consolidate your debt. Rates as low as 5.99% APR. Act now!' },
+        baseline: { version_no: 1, copy_text: 'Consolidate your debt. Rates as low as 5.99%. Act now!' },
+      }),
+    )
+    renderPage()
+
+    expect(await screen.findByText(/Updated to v2 since you last reviewed \(v1\)/)).toBeInTheDocument()
+    const changes = screen.getByRole('region', { name: /What changed since you last reviewed · v1 → v2/ })
+    expect(within(changes).getByText((_, el) => el?.tagName === 'INS' && el.textContent === '[added: 5.99% APR.]')).toBeInTheDocument()
+    expect(within(changes).getByText((_, el) => el?.tagName === 'DEL' && el.textContent === '[removed: 5.99%.]')).toBeInTheDocument()
+  })
+
+  it('lets the submitter resubmit with changes as a new version', async () => {
+    sessionStore.signIn(sessionFor(priya))
+    const requested = detail({ status: 'changes_requested', allowed_actions: { ...detail().allowed_actions, update: { allowed: true, reason: null } } })
+    const resubmitted = detail({
+      status: 'in_review',
+      current_version: { ...detail().current_version, version_no: 2 },
+      flags: [flag({ status: 'dismissed', carried_over: true, decision_reason: null })],
+    })
+    const fetchMock = stubApi(requested, () => jsonResponse(resubmitted, 201))
+    renderPage()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Resubmit with changes' }))
+    const editor = screen.getByLabelText(/Edit the copy/)
+    expect(editor).toHaveValue(COPY)
+    expect(screen.getByRole('button', { name: 'Resubmit for review' })).toBeDisabled() // nothing changed yet
+    await userEvent.clear(editor)
+    await userEvent.type(editor, 'Rates as low as 5.99% APR.')
+    await userEvent.click(screen.getByRole('button', { name: 'Resubmit for review' }))
+
+    expect(posts(fetchMock)).toEqual([['/api/submissions/7/versions', { copy_text: 'Rates as low as 5.99% APR.', expected_version_no: 1 }]])
+    expect(await screen.findByText(/Saved v2 and sent back for review. The pre-check found 1 possible issue; 1 kept its earlier decision./)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Edit the copy/)).not.toBeInTheDocument()
+  })
+
+  it("keeps the editor open with the server's reason when a version is refused", async () => {
+    sessionStore.signIn(sessionFor(priya))
+    stubApi(detail({ allowed_actions: { ...detail().allowed_actions, update: { allowed: true, reason: null } } }), () =>
+      jsonResponse({ detail: 'Nothing changed. Edit the copy before saving a new version.', code: 'identical_copy' }, 409),
+    )
+    renderPage()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Update copy' }))
+    await userEvent.type(screen.getByLabelText(/Edit the copy/), ' ')
+    await userEvent.click(screen.getByRole('button', { name: 'Save as v2' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nothing changed.')
+    expect(screen.getByLabelText(/Edit the copy/)).toHaveValue(COPY + ' ')
+  })
+
+  it('offers no editing when the server says no', async () => {
+    sessionStore.signIn(sessionFor(priya))
+    stubApi(detail({ allowed_actions: { ...detail().allowed_actions, update: { allowed: false, reason: 'Only the person who submitted it can update it.' } } }))
+    renderPage()
+    await screen.findAllByRole('article')
+    expect(screen.queryByRole('button', { name: /Update copy|Resubmit/ })).not.toBeInTheDocument()
+  })
+
+  it('offers to start again from a rejected submission', async () => {
+    sessionStore.signIn(sessionFor(priya))
+    stubApi(detail({ status: 'rejected' }))
+    render(
+      <MemoryRouter initialEntries={['/submissions/7']}>
+        <Routes>
+          <Route path="/submissions/:id" element={<SubmissionPage />} />
+          <Route path="/submissions/new" element={<StateOf />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await userEvent.click(await screen.findByRole('link', { name: 'Start a new submission from this copy' }))
+    expect(screen.getByTestId('state')).toHaveTextContent(`"id":7`)
+    expect(screen.getByTestId('state')).toHaveTextContent(`"copy":"${COPY}"`)
   })
 
   it('says when there are no flags that a person still approves it', async () => {

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { ApiError } from '../api/client'
 import { createSubmission } from '../api/submissions'
 import type { Channel, NewSubmission, Product } from '../api/types'
@@ -23,13 +23,15 @@ function todayLocal(): string {
 export default function NewSubmissionPage() {
   const { session } = useSession()
   const navigate = useNavigate()
+  // "Start a new submission from this copy" (after a rejection) passes the original along.
+  const from = (useLocation().state as { from?: { id: number; title: string; product: Product; channel: Channel; copy: string } } | null)?.from
   const ids = { title: useId(), product: useId(), channel: useId(), launch: useId(), copy: useId() }
   const [form, setForm] = useState<{ title: string; product: Product | ''; channel: Channel | ''; launch_date: string; copy_text: string }>({
-    title: '',
-    product: '',
-    channel: '',
+    title: from ? `${from.title} (new)` : '',
+    product: from?.product ?? '',
+    channel: from?.channel ?? '',
     launch_date: '',
-    copy_text: '',
+    copy_text: from?.copy ?? '',
   })
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
   const [formError, setFormError] = useState<string | null>(null)
@@ -78,7 +80,8 @@ export default function NewSubmissionPage() {
     }
     setSaving(true)
     try {
-      const created = await createSubmission(form as NewSubmission)
+      const body: NewSubmission = { ...(form as NewSubmission), ...(from ? { based_on_submission_id: from.id } : {}) }
+      const created = await createSubmission(body)
       navigate(`/submissions/${created.id}`, { state: { justSubmitted: true } })
     } catch (error) {
       if (error instanceof ApiError) {
@@ -123,6 +126,11 @@ export default function NewSubmissionPage() {
         ← All submissions
       </Link>
       <h1 className={styles.title}>New submission</h1>
+      {from && (
+        <p className={styles.from} role="status">
+          Starting from the rejected “{from.title}”. Fix what the reviewer flagged before submitting; the two stay linked.
+        </p>
+      )}
       <p className={styles.lead}>
         {membership.affiliate ? `Submitting for ${membership.affiliate.name}. ` : ''}
         The automatic pre-check runs as soon as you submit, so you can fix what it finds before a reviewer looks.

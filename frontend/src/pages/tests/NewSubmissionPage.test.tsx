@@ -14,10 +14,10 @@ function Opened() {
   return <p>Opened {location.pathname} {JSON.stringify(location.state)}</p>
 }
 
-function renderForm(who: Membership) {
+function renderForm(who: Membership, state?: unknown) {
   sessionStore.signIn(sessionFor(who))
   return render(
-    <MemoryRouter initialEntries={['/submissions/new']}>
+    <MemoryRouter initialEntries={[{ pathname: '/submissions/new', state }]}>
       <Routes>
         <Route path="/submissions/new" element={<NewSubmissionPage />} />
         <Route path="/submissions/:id" element={<Opened />} />
@@ -125,6 +125,22 @@ describe('NewSubmissionPage', () => {
     await fillIn()
     await userEvent.click(screen.getByRole('button', { name: 'Submit for review' }))
     expect(await screen.findByText('String should have at most 200 characters')).toBeInTheDocument()
+  })
+
+  it('starts from a rejected submission, prefilled and linked to it', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(detail({ id: 43 }), 201))
+    vi.stubGlobal('fetch', fetchMock)
+    renderForm(priya, { from: { id: 7, title: 'Spring email', product: 'credit_card', channel: 'social', copy: 'Old copy' } })
+
+    expect(screen.getByText(/Starting from the rejected “Spring email”/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Title')).toHaveValue('Spring email (new)')
+    expect(screen.getByLabelText('Product')).toHaveValue('credit_card')
+    expect(screen.getByLabelText('Marketing copy')).toHaveValue('Old copy')
+    await userEvent.type(screen.getByLabelText('Launch date'), '2099-01-15')
+    await userEvent.click(screen.getByRole('button', { name: 'Submit for review' }))
+
+    await screen.findByText(/Opened \/submissions\/43/)
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ based_on_submission_id: 7, copy_text: 'Old copy' })
   })
 
   it('says which partner an affiliate submits for', () => {
