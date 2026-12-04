@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -55,6 +55,15 @@ describe('NewSubmissionPage', () => {
     })
   })
 
+  it('submits with Enter from a field', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(detail({ id: 42 }), 201))
+    vi.stubGlobal('fetch', fetchMock)
+    renderForm(priya)
+    await fillIn()
+    await userEvent.type(screen.getByLabelText('Title'), '{Enter}')
+    expect(await screen.findByText(/Opened \/submissions\/42/)).toBeInTheDocument()
+  })
+
   it('locks the fields while submitting', async () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
     renderForm(priya)
@@ -76,6 +85,7 @@ describe('NewSubmissionPage', () => {
     expect(screen.getByText('Add the marketing copy to review.')).toBeInTheDocument()
     expect(screen.getByLabelText('Title')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByLabelText('Title')).toHaveAccessibleDescription('Add a title.')
+    expect(screen.getByLabelText('Title')).toHaveFocus() // the first invalid field
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
@@ -99,6 +109,9 @@ describe('NewSubmissionPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Submit for review' }))
     expect(await screen.findByText("The launch date can't be in the past.")).toBeInTheDocument()
     expect(screen.getByLabelText('Launch date')).toHaveAttribute('aria-invalid', 'true')
+    // Focus moves to it once the fields are enabled again, so keyboard users hear the reason.
+    await waitFor(() => expect(screen.getByLabelText('Launch date')).toHaveFocus())
+    expect(screen.getByLabelText('Launch date')).toHaveAccessibleDescription("The launch date can't be in the past.")
   })
 
   it('maps field errors from validation', async () => {
