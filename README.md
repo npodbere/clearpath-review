@@ -39,6 +39,24 @@ npm run dev
 
 Tests: `cd backend && uv run pytest`. They use a separate `clearpath_test` database, created and migrated from scratch on each run, so they never touch the sample data.
 
+## Who is asking (sign-in)
+There's no login screen in this demo: you pick a person, but the API checks every request as if login were real.
+
+1. `GET /api/memberships` (open): the "Choose who you are" list. Names and roles only, no emails.
+2. `POST /api/session` with `{"user_id": …}` (open): returns a signed token (JWT, HS256, 8 hours). It contains only the person's id and times.
+3. Every other request sends `Authorization: Bearer <token>` (who you are) and `X-Membership-Id` (which of your roles you're using). The server checks the signature and expiry, then that the role belongs to that person, on every request.
+
+Errors have a readable `detail` and a stable `code`: 401 `sign_in_required` / `invalid_session` / `session_expired`, 422 `role_required`, 403 `role_not_yours` (the same answer whether the role doesn't exist or isn't yours, so ids can't be probed) and 403 `wrong_role`.
+
+**In production** steps 1 and 2 are replaced by SSO, which issues the token; everything from step 3 on stays the same. The demo's honest limit: anyone can pick any person.
+
+| Setting | Default | Notes |
+|---|---|---|
+| `DATABASE_URL` | local Docker Postgres | Railway sets it |
+| `ENVIRONMENT` | `development` | `production` on Railway |
+| `JWT_SECRET` | a development-only value | **Required in production**: the app refuses to start with the default or with fewer than 32 characters. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `TOKEN_TTL_HOURS` | `8` | |
+
 ## Data model
 Seven tables: `affiliate`, `app_user`, `membership` (a person can hold several roles, e.g. marketer and reviewer, or affiliate at two partners), `submission`, `submission_version`, `flag` and `review_event` (the audit trail).
 
