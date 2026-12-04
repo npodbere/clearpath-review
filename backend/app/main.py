@@ -9,12 +9,14 @@ from sqlalchemy.orm import Session
 from app.config import check_production_settings, get_settings
 from app.db import get_session
 from app.errors import register_error_handlers
+from app.routes import session as session_routes
 
 # Refuse to start with insecure production settings (e.g. the development JWT secret).
 check_production_settings(get_settings())
 
 app = FastAPI(title="ClearPath Review API", version="0.1.0")
 register_error_handlers(app)
+app.include_router(session_routes.router)
 
 
 @app.get("/api/health")

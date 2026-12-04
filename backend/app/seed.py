@@ -35,6 +35,25 @@ PEOPLE: list[tuple[str, str, list[tuple[Role, str | None]]]] = [
 ]
 
 
+# One line per picker entry, keyed by (email, role, affiliate name). Demo-only text: it describes
+# what each sample person is there to show, so it lives with the sample data, not in the schema.
+PICKER_DESCRIPTIONS: dict[tuple[str, Role, str | None], str] = {
+    ("maya.chen@clearpath.example", Role.REVIEWER, None): "Reviews everything in the queue.",
+    ("alex.rivera@clearpath.example", Role.REVIEWER, None): "Second reviewer: can review Jordan's work.",
+    ("priya.shah@clearpath.example", Role.MARKETER, None): "Internal marketer with submissions in every state.",
+    ("jordan.lee@clearpath.example", Role.MARKETER, None): "Same person, two roles: shows that people can't review their own work.",
+    ("jordan.lee@clearpath.example", Role.REVIEWER, None): "Same person, two roles: shows that people can't review their own work.",
+    ("sam@partners.example", Role.AFFILIATE, "LendFinder"): "Works for two partners: sees only LendFinder's work in this role.",
+    ("sam@partners.example", Role.AFFILIATE, "RateScout"): "Works for two partners: sees only RateScout's work in this role.",
+    ("taylor@cardcompare.example", Role.AFFILIATE, "CardCompare"): "Affiliate partner: can't see other partners' work.",
+    ("morgan@homequalify.example", Role.AFFILIATE, "HomeQualify"): "Mortgage affiliate with the most compliance issues.",
+}
+
+
+def picker_description(email: str, role: Role, affiliate_name: str | None) -> str:
+    return PICKER_DESCRIPTIONS.get((email, role, affiliate_name), "")
+
+
 def reset(session: Session) -> None:
     """Empty every table. TRUNCATE also bypasses the append-only trigger on the audit trail,
     which is intended: a demo reset replaces the whole dataset, it doesn't edit history."""
