@@ -4,9 +4,10 @@ so tests never touch the demo data. Each test gets a session and the tables are 
 import os
 from collections.abc import Iterator
 
-# Before the app reads its settings: tests run as development, whatever the shell or a local
-# .env says.
+# Before the app reads its settings: tests run as development, with the demo endpoints on,
+# whatever the shell or a local .env says.
 os.environ["ENVIRONMENT"] = "test"
+os.environ["DEMO_MODE"] = "true"
 
 import pytest
 from alembic import command

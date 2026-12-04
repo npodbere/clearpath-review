@@ -3,8 +3,8 @@
 import jwt
 import pytest
 
-from app.auth import ALGORITHM
-from app.config import DEV_JWT_SECRET
+from app.auth import ALGORITHM, create_token
+from app.config import DEV_JWT_SECRET, get_settings
 from app.models import Membership, Role, User
 from app.seed import seed
 
@@ -96,3 +96,32 @@ def test_reset_restores_the_sample_data_and_keeps_the_session(client, seeded):
     assert client.post("/api/demo/reset", headers=auth(token, maya.id)).json() == {"ok": True}
     assert seeded.query(User).count() == 7
     assert client.get("/api/me", headers=auth(token, maya.id)).status_code == 200
+
+
+# --- demo mode off (a real deployment, where SSO issues tokens) -------------------------------
+
+
+@pytest.fixture
+def demo_off(client):
+    from app.main import app
+
+    app.dependency_overrides[get_settings] = lambda: get_settings().model_copy(update={"demo_mode": False})
+    yield client
+    app.dependency_overrides.pop(get_settings, None)
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [("get", "/api/memberships", None), ("post", "/api/session", {"user_id": 1}), ("post", "/api/demo/reset", None)],
+)
+def test_demo_endpoints_dont_exist_without_demo_mode(demo_off, seeded, method, path, body):
+    response = getattr(demo_off, method)(path, **({"json": body} if body else {}))
+    assert response.status_code == 404
+    assert response.json()["code"] == "demo_disabled"
+
+
+def test_tokens_still_work_without_demo_mode(demo_off, seeded):
+    """The token path stays: only how a token is issued changes (SSO instead of the picker)."""
+    maya = member(seeded, "Maya Chen", Role.REVIEWER)
+    token, _ = create_token(maya.user_id, get_settings())
+    assert demo_off.get("/api/me", headers=auth(token, maya.id)).json()["user"]["name"] == "Maya Chen"
