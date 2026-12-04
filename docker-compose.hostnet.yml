@@ -7,6 +7,7 @@ services:
   db:
     network_mode: host
     ports: !reset []
-    command: ["postgres", "-p", "5433"]
+    # Listen on loopback only: on the host network, the default would expose the database to the LAN.
+    command: ["postgres", "-p", "5433", "-c", "listen_addresses=127.0.0.1"]
     environment:
       PGPORT: "5433"
