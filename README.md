@@ -59,6 +59,7 @@ In the app:
 - **People with several roles** (Jordan, Sam) get a **"View as"** menu. Switching changes only `X-Membership-Id`: same person, same token.
 - **When the token expires (8 hours) or the server rejects it**, you're sent back to the picker with the reason. There's no refresh token on purpose: signing in again is one click, and in production SSO handles it.
 - **"Reset demo"** restores the sample data for everyone, after a confirmation. It's a demo control, available in every role.
+- **The review screen** (`/submissions/:id`) shows the copy exactly as written, with each flagged phrase highlighted and numbered (color is never the only signal). Clicking a highlight selects its flag. Reviewers accept, dismiss (with a reason) or reopen each flag, which saves right away, then approve, request changes or reject in a dialog with shared and internal notes. Disabled buttons show the server's reason. If the submission changed meanwhile, the screen asks to reload. Submitters see the same page read-only, with the pre-check results as soon as they submit.
 
 The demo stores the token where page scripts can read it. In production the session would be an `HttpOnly` cookie from SSO.
 
