@@ -26,6 +26,7 @@ docker compose up -d --wait db
 
 # 2. Tables and sample data, then the API on http://localhost:8000 (interactive docs at /docs)
 cd backend
+cp .env.example .env            # local settings: development mode, demo sign-in on
 uv sync
 uv run alembic upgrade head     # create or update the tables
 uv run python -m app.seed       # sample people, affiliates and roles (safe to re-run; resets the data)
@@ -48,12 +49,13 @@ There's no login screen in this demo: you pick a person, but the API checks ever
 
 Errors have a readable `detail` and a stable `code`: 401 `sign_in_required` / `invalid_session` / `session_expired`, 422 `role_required`, 403 `role_not_yours` (the same answer whether the role doesn't exist or isn't yours, so ids can't be probed) and 403 `wrong_role`.
 
-**In production** steps 1 and 2 are replaced by SSO, which issues the token; everything from step 3 on stays the same. The demo's honest limit: anyone can pick any person.
+Steps 1 and 2 and the demo reset exist only with `DEMO_MODE` on; without it they answer 404. **In production** steps 1 and 2 are replaced by SSO, which issues the token; everything from step 3 on stays the same. The demo's honest limit: anyone can pick any person.
 
 | Setting | Default | Notes |
 |---|---|---|
 | `DATABASE_URL` | local Docker Postgres | Railway sets it |
-| `ENVIRONMENT` | `development` | `production` on Railway |
+| `ENVIRONMENT` | `production` | Only `development`, `dev`, `local` or `test` relax the production checks. A missing or mistyped value counts as production, so a forgotten setting fails closed |
+| `DEMO_MODE` | off | Turns on the open sign-in and "Reset demo". On for the public demo and locally (`.env.example`); off for a real deployment |
 | `JWT_SECRET` | a development-only value | **Required in production**: the app refuses to start with the default or with fewer than 32 characters. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `TOKEN_TTL_HOURS` | `8` | |
 
