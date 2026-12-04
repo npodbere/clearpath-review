@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError } from '../api/client'
 import { createSubmission } from '../api/submissions'
@@ -9,6 +9,7 @@ import styles from '../scss/pages/NewSubmissionPage.module.scss'
 
 const MAX_COPY = 10_000
 type Field = 'title' | 'product' | 'channel' | 'launch_date' | 'copy_text'
+const FIELD_ORDER: Field[] = ['title', 'product', 'channel', 'launch_date', 'copy_text']
 // Server codes that belong to one field.
 const CODE_FIELD: Record<string, Field> = { title_blank: 'title', copy_blank: 'copy_text', launch_date_past: 'launch_date' }
 
@@ -33,6 +34,16 @@ export default function NewSubmissionPage() {
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  // After a failed submit, the first invalid field gets focus (its error is read with it), once
+  // the fields are enabled again.
+  const focusNext = useRef<Field | null>(null)
+  const fieldIds: Record<Field, string> = { title: ids.title, product: ids.product, channel: ids.channel, launch_date: ids.launch, copy_text: ids.copy }
+
+  useEffect(() => {
+    if (saving || !focusNext.current) return
+    document.getElementById(fieldIds[focusNext.current])?.focus()
+    focusNext.current = null
+  })
 
   const membership = session!.actingAs
   if (membership.role === 'reviewer') {
@@ -61,7 +72,10 @@ export default function NewSubmissionPage() {
     const found = check()
     setErrors(found)
     setFormError(null)
-    if (Object.keys(found).length > 0) return
+    if (Object.keys(found).length > 0) {
+      focusNext.current = FIELD_ORDER.find((f) => found[f]) ?? null
+      return
+    }
     setSaving(true)
     try {
       const created = await createSubmission(form as NewSubmission)
@@ -72,7 +86,8 @@ export default function NewSubmissionPage() {
         for (const f of error.fields) if (f.field in form) byField[f.field as Field] = f.message
         if (CODE_FIELD[error.code]) byField[CODE_FIELD[error.code]] = error.message
         setErrors(byField)
-        if (Object.keys(byField).length === 0) setFormError(error.message)
+        focusNext.current = FIELD_ORDER.find((f) => byField[f]) ?? null
+        if (Object.keys(byField).length === 0) setFormError(error.message) // announced by its role="alert"
       } else {
         setFormError('Could not submit. Try again.')
       }
