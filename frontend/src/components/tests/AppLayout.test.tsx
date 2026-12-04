@@ -21,9 +21,11 @@ function renderApp() {
 }
 
 function stubMe(body: unknown, status = 200) {
-  const fetchMock = vi.fn((url: string) =>
-    url === '/api/me' ? Promise.resolve(jsonResponse(body, status)) : Promise.resolve(jsonResponse({ ok: true })),
-  )
+  const fetchMock = vi.fn((url: string) => {
+    if (url === '/api/me') return Promise.resolve(jsonResponse(body, status))
+    if (url === '/api/submissions') return Promise.resolve(jsonResponse([]))
+    return Promise.resolve(jsonResponse({ ok: true }))
+  })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
@@ -56,7 +58,7 @@ describe('AppLayout', () => {
     stubMe({ user: { id: 4, name: 'Jordan Lee' }, memberships: [jordanMarketer, jordanReviewer], acting_as: jordanMarketer })
     sessionStore.signIn(sessionFor(jordanMarketer, [jordanMarketer, jordanReviewer]))
     renderApp()
-    expect(screen.getByRole('heading', { name: 'My submissions' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Internal submissions' })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /acting as Marketer. Change role/ }))
     await userEvent.click(await screen.findByRole('menuitemradio', { name: /Compliance reviewer/ }))
@@ -67,7 +69,12 @@ describe('AppLayout', () => {
 
   it('keeps a role picked with "View as" while the session check was still loading', async () => {
     let respond!: (r: Response) => void
-    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (respond = resolve))))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url === '/api/me' ? new Promise<Response>((resolve) => (respond = resolve)) : Promise.resolve(jsonResponse([])),
+      ),
+    )
     sessionStore.signIn(sessionFor(jordanMarketer, [jordanMarketer, jordanReviewer]))
     renderApp()
 
@@ -76,7 +83,7 @@ describe('AppLayout', () => {
     // The check started as the marketer, and answers for the marketer.
     respond(jsonResponse({ user: { id: 4, name: 'Jordan Lee' }, memberships: [jordanMarketer, jordanReviewer], acting_as: jordanMarketer }))
 
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/me')).toHaveLength(1))
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(sessionStore.get().session?.actingAs.membership_id).toBe(jordanReviewer.membership_id)
     expect(screen.getByRole('heading', { name: 'Review queue' })).toBeInTheDocument()
