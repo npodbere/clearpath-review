@@ -70,6 +70,7 @@ The "same sentence" checks are also approximate: an APR in the same sentence abo
 - **Notifications:** email or Slack when something is waiting on you, and reminders before a launch date.
 - **Rules owned by compliance:** versioned and tested, editable without a code release.
 - **Files:** PDFs and images, with text extraction, so the pre-check covers what partners actually send.
+- **Hardening:** a plain "Not found" page (the demo's hint about switching roles goes); `/api/health` answers only "ok" (it shows the database version today); API docs (`/docs`, `/openapi.json`) off or behind sign-in.
 - **Operations:** monitoring and error tracking, backups, rate limiting, audit export and retention, and pagination once the queue is long.
 
 ## What I'd build next
