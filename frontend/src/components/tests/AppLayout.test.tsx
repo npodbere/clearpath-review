@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -67,6 +67,35 @@ describe('AppLayout', () => {
 
     expect(screen.getByRole('heading', { name: 'Review queue' })).toBeInTheDocument()
     expect(sessionStore.get().session?.actingAs.membership_id).toBe(5)
+  })
+
+  it('switching role with "View as" opens the home page for the new role', async () => {
+    stubMe({ user: { id: 4, name: 'Jordan Lee' }, memberships: [jordanMarketer, jordanReviewer], acting_as: jordanMarketer })
+    sessionStore.signIn(sessionFor(jordanMarketer, [jordanMarketer, jordanReviewer]))
+    render(
+      <MemoryRouter initialEntries={['/submissions/7']}>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route path="/home" element={<p>Home page</p>} />
+            <Route path="/submissions/:id" element={<p>A submission</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: /Change role/ }))
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: /Compliance reviewer/ }))
+    expect(screen.getByText('Home page')).toBeInTheDocument()
+  })
+
+  it('links to Home and Submissions, marking the current one', () => {
+    stubMe({ user: { id: 1, name: 'Maya Chen' }, memberships: [maya], acting_as: maya })
+    sessionStore.signIn(sessionFor(maya))
+    renderApp()
+
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    expect(within(nav).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: 'Submissions' })).toHaveAttribute('href', '/submissions')
   })
 
   it('keeps a role picked with "View as" while the session check was still loading', async () => {

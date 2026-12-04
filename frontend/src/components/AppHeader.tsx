@@ -1,9 +1,11 @@
-import { useNavigate } from 'react-router'
+import { NavLink, useNavigate } from 'react-router'
 import { roleLabel } from '../session/roles'
 import { sessionStore, type Session } from '../session/store'
 import styles from '../scss/components/AppHeader.module.scss'
 import ResetDemoButton from './ResetDemoButton'
 import ViewAsMenu from './ViewAsMenu'
+
+const navClass = ({ isActive }: { isActive: boolean }) => (isActive ? `${styles.navLink} ${styles.active}` : styles.navLink)
 
 export default function AppHeader({ session }: { session: Session }) {
   const navigate = useNavigate()
@@ -15,7 +17,17 @@ export default function AppHeader({ session }: { session: Session }) {
 
   return (
     <header className={styles.header}>
-      <span className={styles.brand}>ClearPath Review</span>
+      <div className={styles.start}>
+        <span className={styles.brand}>ClearPath Review</span>
+        <nav aria-label="Main" className={styles.nav}>
+          <NavLink to="/home" className={navClass}>
+            Home
+          </NavLink>
+          <NavLink to="/submissions" end className={navClass}>
+            Submissions
+          </NavLink>
+        </nav>
+      </div>
       <div className={styles.actions}>
         {session.memberships.length > 1 ? (
           <ViewAsMenu session={session} />

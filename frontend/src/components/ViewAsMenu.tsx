@@ -1,4 +1,5 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
+import { useNavigate } from 'react-router'
 import { roleLabel } from '../session/roles'
 import { sessionStore, type Session } from '../session/store'
 import styles from '../scss/components/ViewAsMenu.module.scss'
@@ -6,10 +7,14 @@ import styles from '../scss/components/ViewAsMenu.module.scss'
 /** For people with several roles: switch which one you're acting as. Same person, same token. */
 export default function ViewAsMenu({ session }: { session: Session }) {
   const current = session.actingAs
+  const navigate = useNavigate()
 
   function select(value: string) {
     const membership = session.memberships.find((m) => String(m.membership_id) === value)
-    if (membership) sessionStore.actAs(membership)
+    if (!membership) return
+    sessionStore.actAs(membership)
+    // The new role starts at its home: the page you were on may not be visible in that role.
+    navigate('/home')
   }
 
   return (
