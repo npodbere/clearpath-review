@@ -25,8 +25,11 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY backend/ ./
 COPY --from=frontend /app/frontend/dist /app/frontend/dist
 
+# HOST: 0.0.0.0 so Railway and Docker's bridge network can reach it; the host-network compose
+# override sets 127.0.0.1 so it stays on this machine.
 ENV PATH="/app/.venv/bin:$PATH" \
     FRONTEND_DIST=/app/frontend/dist \
+    HOST=0.0.0.0 \
     PORT=8000
 
 # Run as an unprivileged user; the code is read-only to it.
@@ -35,4 +38,4 @@ USER app
 EXPOSE 8000
 
 # Migrate, seed the demo data only if the database is empty (a restart never wipes it), then serve.
-CMD ["sh", "-c", "alembic upgrade head && python -m app.seed --if-empty && exec uvicorn app.main:app --host 0.0.0.0 --port \"$PORT\" --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "alembic upgrade head && python -m app.seed --if-empty && exec uvicorn app.main:app --host \"$HOST\" --port \"$PORT\" --proxy-headers --forwarded-allow-ips='*'"]

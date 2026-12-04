@@ -53,13 +53,18 @@ Each start runs `alembic upgrade head`, then `python -m app.seed --if-empty` (sa
 
 ```bash
 railway login
-railway init                    # once: create the project
-railway add --database postgres # once: Railway Postgres
-railway variables --set ENVIRONMENT=production --set DEMO_MODE=true \
-  --set 'DATABASE_URL=${{Postgres.DATABASE_URL}}' --set JWT_SECRET=<48+ random characters>
-railway up                      # build and deploy the local code
-railway domain                  # once: the public URL
+railway init --name clearpath-review   # once: create the project and link this folder
+railway add --database postgres        # once: Railway Postgres
+# once: the app service, with its settings
+railway add --service app \
+  --variables ENVIRONMENT=production --variables DEMO_MODE=true \
+  --variables 'DATABASE_URL=${{Postgres.DATABASE_URL}}' \
+  --variables "JWT_SECRET=$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+railway service app                    # link this folder to the app service
+railway up --ci --service app          # build and deploy the local folder (also every redeploy)
+railway domain --service app           # once: the public URL
 ```
+`railway up` uploads the folder as it is, committed or not, so deploy from an up-to-date `main`. Rotate the secret with `python3 -c 'import secrets; print(secrets.token_urlsafe(48))' | railway variable set --service app --stdin JWT_SECRET`.
 
 Run the production image locally: `docker compose --profile app up --build`, then http://localhost:8080. With the VPN override, also add `docker-compose.hostnet.yml`, as for the database.
 
