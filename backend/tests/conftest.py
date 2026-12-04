@@ -83,3 +83,18 @@ def session(test_engine) -> Iterator[Session]:
 @pytest.fixture
 def alembic_config() -> Config:
     return _alembic_config()
+
+
+@pytest.fixture
+def client(session):
+    """API client whose requests use the test database session."""
+    from fastapi.testclient import TestClient
+
+    from app.db import get_session
+    from app.main import app
+
+    app.dependency_overrides[get_session] = lambda: session
+    try:
+        yield TestClient(app)
+    finally:
+        app.dependency_overrides.pop(get_session, None)
