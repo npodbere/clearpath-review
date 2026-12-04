@@ -3,7 +3,8 @@
 Two endpoints are open on purpose, because a token can't be needed to get one:
 - GET /api/memberships: the "Choose who you are" list
 - POST /api/session: picking a person returns their token
-In production both are replaced by SSO. Everything else requires a token.
+They and the demo reset exist only with DEMO_MODE on; without it they answer 404, and SSO
+would issue the tokens. Everything else requires a token either way.
 """
 
 from datetime import datetime
@@ -21,6 +22,15 @@ from app.models import Membership, Role, User
 from app.seed import picker_description, seed
 
 router = APIRouter(prefix="/api", tags=["session"])
+
+
+def require_demo_mode(settings: Settings = Depends(get_settings)) -> None:
+    """Demo-only endpoints don't exist unless DEMO_MODE is on."""
+    if not settings.demo_mode:
+        raise not_found("demo_disabled", "Not available: demo sign-in is turned off.")
+
+
+demo_only = [Depends(require_demo_mode)]
 
 
 # --- response shapes (no emails: the picker shows names and roles only) ----------------------
@@ -87,13 +97,13 @@ def _all_memberships(session: Session, user_id: int | None = None) -> list[Membe
 # --- endpoints -------------------------------------------------------------------------------
 
 
-@router.get("/memberships", response_model=list[MembershipOut])
+@router.get("/memberships", response_model=list[MembershipOut], dependencies=demo_only)
 def list_memberships(session: Session = Depends(get_session)) -> list[MembershipOut]:
     """The "Choose who you are" list. Open: it's needed before anyone has a token."""
     return [_membership_out(m) for m in _all_memberships(session)]
 
 
-@router.post("/session", response_model=SessionOut)
+@router.post("/session", response_model=SessionOut, dependencies=demo_only)
 def create_session(
     body: SessionIn,
     session: Session = Depends(get_session),
@@ -125,7 +135,7 @@ def me(
     )
 
 
-@router.post("/demo/reset", response_model=ResetOut)
+@router.post("/demo/reset", response_model=ResetOut, dependencies=demo_only)
 def reset_demo(_: Actor = Depends(get_actor), session: Session = Depends(get_session)) -> ResetOut:
     """Restore the sample data. Ids are reseeded in the same order, so current sessions stay valid."""
     seed(session)

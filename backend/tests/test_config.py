@@ -8,7 +8,7 @@ from app.config import DEV_JWT_SECRET, InsecureProductionSettings, Settings, che
 
 def settings_from_env(monkeypatch, **env) -> Settings:
     """Settings as a deployment would read them: only these variables, no local .env file."""
-    for name in ("ENVIRONMENT", "JWT_SECRET"):
+    for name in ("ENVIRONMENT", "JWT_SECRET", "DEMO_MODE"):
         monkeypatch.delenv(name, raising=False)
     for name, value in env.items():
         monkeypatch.setenv(name, value)
@@ -30,6 +30,11 @@ def test_anything_but_a_development_value_is_production(monkeypatch, value):
 @pytest.mark.parametrize("value", ["development", "Development", " dev ", "local", "test"])
 def test_development_values_relax_the_checks(monkeypatch, value):
     assert not settings_from_env(monkeypatch, ENVIRONMENT=value).is_production
+
+
+def test_demo_mode_is_off_unless_turned_on(monkeypatch):
+    assert settings_from_env(monkeypatch).demo_mode is False
+    assert settings_from_env(monkeypatch, DEMO_MODE="true").demo_mode is True
 
 
 def test_development_allows_the_default_secret():

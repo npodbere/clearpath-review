@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     jwt_secret: str = DEV_JWT_SECRET
     token_ttl_hours: int = 8
 
+    # The demo's open sign-in (pick any person) and "Reset demo". Off unless turned on, so a
+    # real deployment can't mint tokens for anyone; there, SSO issues the tokens instead.
+    demo_mode: bool = False
+
     @property
     def is_production(self) -> bool:
         return self.environment.strip().lower() not in DEVELOPMENT_ENVIRONMENTS
