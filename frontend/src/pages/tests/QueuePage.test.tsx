@@ -128,6 +128,26 @@ describe('QueuePage', () => {
     expect(await screen.findByText('Updated since you reviewed')).toBeInTheDocument()
   })
 
+  it('reviewers can list only what changed since they last reviewed, from the URL or the checkbox', async () => {
+    const fetchMock = stubApi()
+    renderQueue(maya, '/submissions?updated=1')
+    await screen.findByRole('link', { name: 'Spring debt email' })
+    expect(urls(fetchMock)).toEqual(expect.arrayContaining(['/api/submissions/counts?updated=true', '/api/submissions?updated=true&tab=needs_review']))
+
+    const box = screen.getByRole('checkbox', { name: 'Updated since you reviewed' })
+    expect(box).toBeChecked()
+    await userEvent.click(box)
+    expect(screen.getByLabelText('url')).toHaveTextContent(/^\/submissions$/)
+  })
+
+  it('ignores "updated" outside the reviewer role', async () => {
+    const fetchMock = stubApi()
+    renderQueue(priya, '/submissions?updated=1')
+    await screen.findByRole('link', { name: 'Spring debt email' })
+    expect(urls(fetchMock).filter((u) => u.includes('updated'))).toEqual([])
+    expect(screen.queryByRole('checkbox', { name: 'Updated since you reviewed' })).not.toBeInTheDocument()
+  })
+
   it("labels a reviewer's own submission", async () => {
     stubApi([row({ yours: true })])
     renderQueue(jordanReviewer)

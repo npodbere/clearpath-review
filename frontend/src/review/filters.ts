@@ -1,4 +1,4 @@
-import type { Channel, Due, Product, Role, SubmissionSummary, Tab } from '../api/types'
+import type { Channel, Due, Product, QueueFilters, Role, SubmissionSummary, Tab } from '../api/types'
 import { CHANNEL, PRODUCT } from './labels'
 
 /** The queue's filters as they appear in the page URL. Anything unrecognized is ignored, so an
@@ -11,6 +11,8 @@ export type UrlFilters = {
   affiliate_id?: number
   /** Marketers: include other marketers' internal work (by default only your own). */
   all: boolean
+  /** Reviewers: only what changed since the last version you acted on. */
+  updated: boolean
 }
 
 export const TABS: Tab[] = ['needs_review', 'waiting', 'done']
@@ -34,6 +36,21 @@ export function parseFilters(params: URLSearchParams): UrlFilters {
     channel: oneOf(params.get('channel'), Object.keys(CHANNEL) as Channel[]),
     affiliate_id: Number.isInteger(affiliate) && affiliate > 0 ? affiliate : undefined,
     all: params.get('all') === '1',
+    updated: params.get('updated') === '1',
+  }
+}
+
+/** What the API is asked for, from the page URL and the role (the tab aside). The queue and the
+ * home page's cards both use this, so a card's number is always the length of the list it opens. */
+export function apiFilters(role: Role, url: UrlFilters): Omit<QueueFilters, 'tab'> {
+  return {
+    due: url.due,
+    product: url.product,
+    channel: url.channel,
+    affiliate_id: role === 'reviewer' ? url.affiliate_id : undefined,
+    // Marketers see their own work unless they ask for everyone's; a partner sees all of theirs.
+    mine: role === 'marketer' && !url.all ? true : undefined,
+    updated: role === 'reviewer' && url.updated ? true : undefined,
   }
 }
 

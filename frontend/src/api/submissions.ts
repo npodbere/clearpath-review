@@ -3,6 +3,7 @@ import type {
   FlagDecision,
   NewSubmission,
   QueueFilters,
+  RecurringIssues,
   Ref,
   SubmissionDecision,
   SubmissionDetail,
@@ -27,6 +28,11 @@ export function listSubmissions(filters: QueueFilters = {}, signal?: AbortSignal
 /** How many match each tab with the other filters: the same query as the list, on the server. */
 export function countSubmissions(filters: Omit<QueueFilters, 'tab'> = {}, signal?: AbortSignal) {
   return api<TabCounts>(`/api/submissions/counts${queryString(filters)}`, { signal })
+}
+
+/** Reviewers: what keeps being confirmed in the last `days` days, by rule and by partner. */
+export function getRecurringIssues(days = 30, signal?: AbortSignal) {
+  return api<RecurringIssues>(`/api/insights/recurring-issues?days=${days}`, { signal })
 }
 
 /** Partners this role may filter by: all for reviewers, your own for an affiliate. */

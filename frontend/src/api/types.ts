@@ -133,6 +133,17 @@ export type QueueFilters = {
   channel?: Channel
   affiliate_id?: number
   mine?: boolean
+  /** Reviewers: only what changed since the last version you acted on. */
+  updated?: boolean
+}
+
+/** Issues reviewers confirmed in the period (the reviewer home's "recurring issues"). */
+export type RecurringIssues = {
+  days: number
+  /** Every confirmed issue, internal submissions and rules beyond the top ones included. */
+  total: number
+  by_rule: { rule_code: string; title: string; count: number }[]
+  by_partner: { affiliate_id: number; name: string; count: number }[]
 }
 
 export type NewSubmission = {
