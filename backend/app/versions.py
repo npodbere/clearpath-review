@@ -6,8 +6,8 @@ one fixed text), so changing the copy always saves a new version and runs the pr
 """
 
 import re
-from collections import defaultdict
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -80,12 +80,11 @@ def create_version(session: Session, actor: Actor, submission_id: int, copy_text
     session.add(version)
     session.flush()
 
-    # Carry over (#6): a decided flag on the previous version, with the same rule on the same
-    # words, keeps its decision. One-to-one, so "5.99%" twice carries two decisions, not one.
-    decided: dict[tuple[str | None, str | None], list[Flag]] = defaultdict(list)
-    for old in session.scalars(select(Flag).where(Flag.version_id == previous.id).order_by(Flag.start_pos, Flag.id)):
-        if old.status is not FlagStatus.OPEN:
-            decided[(old.rule_code, old.matched_text)].append(old)
+    decided = _decisions_to_carry(
+        list(session.scalars(select(Flag).where(Flag.version_id == previous.id, Flag.status != FlagStatus.OPEN))),
+        previous.copy_text,
+        copy_text,
+    )
 
     findings = run_rules(copy_text, submission.product, submission.channel, is_affiliate=submission.affiliate_id is not None)
     for finding in findings:
@@ -101,9 +100,8 @@ def create_version(session: Session, actor: Actor, submission_id: int, copy_text
             end_pos=finding.end,
             matched_text=finding.matched_text,
         )
-        same = decided.get((finding.rule_code, finding.matched_text))
-        if same:
-            old = same.pop(0)
+        old = decided.get((finding.rule_code, finding.start, finding.end))
+        if old is not None and old.matched_text == finding.matched_text:
             flag.status, flag.decided_by_id, flag.decided_at = old.status, old.decided_by_id, old.decided_at
             flag.decision_reason, flag.carried_from_flag_id = old.decision_reason, old.id
         session.add(flag)
@@ -128,6 +126,28 @@ def create_version(session: Session, actor: Actor, submission_id: int, copy_text
     )
     session.commit()
     return submission.id
+
+
+def _decisions_to_carry(decided_flags: list[Flag], old_copy: str, new_copy: str) -> dict[tuple, Flag]:
+    """Carry-over (#6): where each decided flag's words ended up in the new copy.
+
+    The old and new copy are compared character by character; a flag's words carry over only if
+    they sit inside a stretch of text that didn't change, at the position that stretch moved to.
+    So a decision follows its own occurrence (deleting the first "5.99%" never hands its decision
+    to the second), and words that changed, even partly, get a fresh flag. Whole-copy flags have
+    no position and carry over by rule. Returns {(rule_code, new_start, new_end): old flag}."""
+    blocks = SequenceMatcher(None, old_copy, new_copy, autojunk=False).get_matching_blocks()
+    carried: dict[tuple, Flag] = {}
+    for old in decided_flags:
+        if old.start_pos is None:
+            carried[(old.rule_code, None, None)] = old
+            continue
+        for a, b, size in blocks:
+            if a <= old.start_pos and old.end_pos <= a + size:
+                shift = b - a
+                carried[(old.rule_code, old.start_pos + shift, old.end_pos + shift)] = old
+                break
+    return carried
 
 
 @dataclass(frozen=True)

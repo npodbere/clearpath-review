@@ -128,6 +128,20 @@ def test_decisions_on_unchanged_words_carry_over(client, seeded):
     assert client.get(f"/api/submissions/{PRIYA_EMAIL}", headers=maya(seeded)).json()["allowed_actions"]["approve"]["allowed"] is False
 
 
+def test_approval_on_a_new_version_needs_every_flag_dismissed(client, seeded):
+    rate, urgency = flags_of(seeded, PRIYA_EMAIL)
+    decide_flag(client, maya(seeded), urgency.id, "accept")
+    # v2 adds a new rate flag (open) and keeps the accepted urgency flag (carried).
+    body = new_version(client, priya(seeded), PRIYA_EMAIL, V1.replace("5.99%", "4.99%")).json()
+
+    open_refusal = decide(client, maya(seeded), PRIYA_EMAIL, "approve", version=2)
+    assert_error(open_refusal, 409, "flags_open")
+    decide_flag(client, maya(seeded), flag(body, "RATE_NEEDS_APR")["id"], "dismiss", "Footnoted", version=2)
+    accepted_refusal = decide(client, maya(seeded), PRIYA_EMAIL, "approve", version=2)
+    assert_error(accepted_refusal, 409, "flags_accepted")
+    assert events(seeded, PRIYA_EMAIL, EventType.APPROVED) == []
+
+
 def test_changed_words_get_a_fresh_flag(client, seeded):
     rate, _ = flags_of(seeded, PRIYA_EMAIL)
     decide_flag(client, maya(seeded), rate.id, "dismiss", "Fine")
@@ -151,16 +165,45 @@ def test_whole_copy_decisions_carry_over_by_rule(client, seeded):
     assert flag(body, "AFFILIATE_DISCLOSURE")["status"] == "accepted"
 
 
-def test_repeated_words_carry_one_decision_each(client, seeded):
-    priya_h = priya(seeded)
-    two = "Rates as low as 5.99%. Or 5.99% for members.\nAll loans are subject to credit approval."
-    new_version(client, priya_h, PRIYA_EMAIL, two)
-    first, second = sorted((f for f in flags_of(seeded, PRIYA_EMAIL) if f.rule_code == "RATE_NEEDS_APR"), key=lambda f: f.start_pos)
-    decide_flag(client, maya(seeded), first.id, "dismiss", "Footnoted", version=2)
+TWO = "Rates as low as 5.99%. Or 5.99% for members.\nAll loans are subject to credit approval."
 
-    body = new_version(client, priya_h, PRIYA_EMAIL, two + " Thanks!", version=2).json()
-    statuses = sorted(f["status"] for f in body["flags"] if f["rule_code"] == "RATE_NEEDS_APR")
-    assert statuses == ["dismissed", "open"]
+
+def _two_rates(client, seeded, decide_which: str):
+    """Version 2 has "5.99%" twice; the `decide_which` one ("first" or "second") gets dismissed."""
+    new_version(client, priya(seeded), PRIYA_EMAIL, TWO)
+    first, second = sorted((f for f in flags_of(seeded, PRIYA_EMAIL) if f.rule_code == "RATE_NEEDS_APR"), key=lambda f: f.start_pos)
+    decide_flag(client, maya(seeded), (first if decide_which == "first" else second).id, "dismiss", "Footnoted", version=2)
+
+
+def rate_statuses(body) -> list[str]:
+    """Status of each rate flag, in reading order."""
+    return [f["status"] for f in sorted(body["flags"], key=lambda f: f["start"] or 0) if f["rule_code"] == "RATE_NEEDS_APR"]
+
+
+def test_repeated_words_carry_one_decision_each(client, seeded):
+    _two_rates(client, seeded, "first")
+    body = new_version(client, priya(seeded), PRIYA_EMAIL, TWO + " Thanks!", version=2).json()
+    assert rate_statuses(body) == ["dismissed", "open"]
+
+
+def test_a_decision_follows_its_own_occurrence_when_an_earlier_one_is_open(client, seeded):
+    _two_rates(client, seeded, "second")
+    body = new_version(client, priya(seeded), PRIYA_EMAIL, TWO + " Thanks!", version=2).json()
+    assert rate_statuses(body) == ["open", "dismissed"]
+
+
+def test_deleting_the_decided_occurrence_does_not_pass_its_decision_on(client, seeded):
+    _two_rates(client, seeded, "first")
+    # The first "5.99%" (dismissed) is deleted; the remaining one was open and stays open.
+    body = new_version(client, priya(seeded), PRIYA_EMAIL, TWO.replace("Rates as low as 5.99%. ", ""), version=2).json()
+    assert rate_statuses(body) == ["open"]
+
+
+def test_partly_changed_words_get_a_fresh_flag(client, seeded):
+    rate, _ = flags_of(seeded, PRIYA_EMAIL)
+    decide_flag(client, maya(seeded), rate.id, "dismiss", "Fine")
+    body = new_version(client, priya(seeded), PRIYA_EMAIL, V1.replace("5.99%", "15.99%")).json()
+    assert flag(body, "RATE_NEEDS_APR")["status"] == "open"
 
 
 def test_a_carried_decision_can_be_reopened(client, seeded):
