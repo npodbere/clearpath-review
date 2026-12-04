@@ -45,8 +45,8 @@
 }
 
 // A replaced word is a removal right next to an addition; keep them visibly apart.
-.panel del + ins,
-.panel ins + del {
+.text del + ins,
+.text ins + del {
   margin-left: 0.25em;
 }
 
