@@ -85,7 +85,10 @@ export default function SubmissionPage() {
   const openCount = detail.flags.filter((f) => f.status === 'open').length
   const isReviewer = session?.actingAs.role === 'reviewer'
 
-  async function onFlag(flag: Flag, decision: FlagDecision, reason?: string) {
+  /** One flag save at a time (the cards wait while one is saving), so an older response can
+   * never replace a newer one. Resolves true when saved. */
+  async function onFlag(flag: Flag, decision: FlagDecision, reason?: string): Promise<boolean> {
+    if (pendingFlag !== null) return false
     setPendingFlag(flag.id)
     setFlagErrors((all) => {
       const rest = { ...all }
@@ -94,9 +97,11 @@ export default function SubmissionPage() {
     })
     try {
       setLoad({ status: 'ready', detail: await decideFlag(flag.id, decision, version, reason) })
+      return true
     } catch (error) {
       if (error instanceof ApiError && error.code === 'stale_version') setStale(error.message)
       else setFlagErrors((all) => ({ ...all, [flag.id]: error instanceof ApiError ? error.message : 'Could not save. Try again.' }))
+      return false
     } finally {
       setPendingFlag(null)
     }
@@ -162,9 +167,10 @@ export default function SubmissionPage() {
                     selected={selected === flag.id}
                     canDecide={detail.allowed_actions.decide_flags.allowed}
                     pending={pendingFlag === flag.id}
+                    busy={pendingFlag !== null}
                     error={flagErrors[flag.id] ?? null}
                     onSelect={() => setSelected(flag.id)}
-                    onDecide={(decision, reason) => void onFlag(flag, decision, reason)}
+                    onDecide={(decision, reason) => onFlag(flag, decision, reason)}
                   />
                 </li>
               ))}
@@ -173,7 +179,9 @@ export default function SubmissionPage() {
         </section>
       </div>
 
-      {isReviewer && <DecisionBar actions={detail.allowed_actions} onDecide={onDecide} />}
+      {/* Shown to reviewers only (submitters would see three disabled buttons); what's allowed
+          still comes from the server. Decisions wait while a flag is saving. */}
+      {isReviewer && <DecisionBar actions={detail.allowed_actions} busy={pendingFlag !== null} onDecide={onDecide} />}
 
       <section aria-labelledby="history-heading">
         <h2 id="history-heading" className={styles.heading}>

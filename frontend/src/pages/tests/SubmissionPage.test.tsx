@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -89,6 +89,52 @@ describe('SubmissionPage', () => {
     await userEvent.click(save)
 
     expect(posts(fetchMock)).toEqual([['/api/flags/1/decision', { decision: 'dismiss', reason: 'APR is in the footer', expected_version_no: 1 }]])
+  })
+
+  it('keeps the dismissal reason and the form open when saving fails', async () => {
+    sessionStore.signIn(sessionFor(maya))
+    stubApi(detail(), () => jsonResponse({ detail: 'Something went wrong (500). Try again.', code: 'error' }, 500))
+    renderPage()
+
+    const card = (await screen.findAllByRole('article'))[1]
+    await userEvent.click(within(card).getByRole('button', { name: 'Dismiss…' }))
+    await userEvent.type(within(card).getByLabelText(/Why dismiss it/), 'APR is in the footer')
+    await userEvent.click(within(card).getByRole('button', { name: 'Dismiss flag' }))
+
+    expect(await within(card).findByRole('alert')).toHaveTextContent('Something went wrong')
+    expect(within(card).getByLabelText(/Why dismiss it/)).toHaveValue('APR is in the footer')
+  })
+
+  it('selects a flag from its card with the keyboard', async () => {
+    sessionStore.signIn(sessionFor(maya))
+    stubApi(detail())
+    renderPage()
+
+    const title = await screen.findByRole('button', { name: 'Urgency without an end date' })
+    title.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(title).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /^Act now\./ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('waits for one flag to save before allowing another decision', async () => {
+    sessionStore.signIn(sessionFor(maya))
+    let finish!: (r: Response) => void
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) =>
+      init?.method === 'POST' ? new Promise<Response>((resolve) => (finish = resolve)) : Promise.resolve(jsonResponse(detail())),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+
+    const [, rate, urgency] = await screen.findAllByRole('article')
+    await userEvent.click(within(rate).getByRole('button', { name: 'Accept' }))
+    // While it saves, other flags and the decision wait.
+    expect(within(urgency).getByRole('button', { name: 'Accept' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Reject…' })).toBeDisabled()
+
+    finish(jsonResponse(detail()))
+    await waitFor(() => expect(within(screen.getAllByRole('article')[2]).getByRole('button', { name: 'Accept' })).toBeEnabled())
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
   })
 
   it('shows why approve is disabled, from the server', async () => {

@@ -6,6 +6,8 @@ import styles from '../scss/components/DecisionBar.module.scss'
 
 type Props = {
   actions: Record<SubmissionDecision, Allowed>
+  /** A flag is saving: wait, so the decision sees its result. */
+  busy?: boolean
   onDecide: (decision: SubmissionDecision, notes: { shared: string; internal: string }) => Promise<void>
 }
 
@@ -22,7 +24,7 @@ const COPY: Record<SubmissionDecision, { button: string; title: string; confirm:
 
 /** Approve / request changes / reject. Buttons the server says no to stay visible but disabled,
  * with the server's reason next to them. */
-export default function DecisionBar({ actions, onDecide }: Props) {
+export default function DecisionBar({ actions, busy = false, onDecide }: Props) {
   const [open, setOpen] = useState<SubmissionDecision | null>(null)
   const [shared, setShared] = useState('')
   const [internal, setInternal] = useState('')
@@ -63,7 +65,7 @@ export default function DecisionBar({ actions, onDecide }: Props) {
             key={d}
             type="button"
             className={d === 'approve' ? styles.approve : d === 'reject' ? styles.reject : styles.secondary}
-            disabled={!actions[d].allowed}
+            disabled={!actions[d].allowed || busy}
             aria-describedby={actions[d].allowed ? undefined : reasonId}
             onClick={() => start(d)}
           >
@@ -109,7 +111,7 @@ export default function DecisionBar({ actions, onDecide }: Props) {
                   <Dialog.Close className={styles.secondary} type="button" disabled={saving}>
                     Cancel
                   </Dialog.Close>
-                  <button type="submit" className={open === 'reject' ? styles.reject : styles.approve} disabled={saving}>
+                  <button type="submit" className={open === 'reject' ? styles.reject : styles.approve} disabled={saving || busy}>
                     {saving ? 'Saving…' : COPY[open].confirm}
                   </button>
                 </div>
