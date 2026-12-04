@@ -246,9 +246,10 @@ def _filters(
     channel: Channel | None = None,
     affiliate_id: int | None = None,
     mine: bool = False,
+    updated: bool = False,
 ) -> Filters:
     """Query parameters shared by the list and the counts."""
-    return Filters(tab=tab, due=due, product=product, channel=channel, affiliate_id=affiliate_id, mine=mine)
+    return Filters(tab=tab, due=due, product=product, channel=channel, affiliate_id=affiliate_id, mine=mine, updated=updated)
 
 
 @router.get("", response_model=list[SubmissionSummary])

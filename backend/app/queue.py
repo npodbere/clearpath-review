@@ -5,14 +5,14 @@ import enum
 from dataclasses import dataclass
 from datetime import timedelta
 
-from sqlalchemy import ColumnElement, and_, case, exists, false, func, or_, select
+from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth import Actor
 from app.dates import today
-from app.models import Channel, Flag, FlagStatus, Product, Role, Submission, SubmissionStatus, SubmissionVersion
+from app.models import Channel, Flag, FlagStatus, Product, Submission, SubmissionStatus, SubmissionVersion
 from app.permissions import visible_submissions
-from app.versions import last_reviewed_version_subquery
+from app.versions import updated_since_reviewed
 
 
 class Tab(enum.StrEnum):
@@ -44,6 +44,7 @@ class Filters:
     channel: Channel | None = None
     affiliate_id: int | None = None
     mine: bool = False
+    updated: bool = False  # reviewers: changed since you last decided anything on it
 
 
 @dataclass(frozen=True)
@@ -85,6 +86,8 @@ def filter_clauses(actor: Actor, f: Filters, *, include_tab: bool = True) -> lis
         clauses.append(Submission.affiliate_id == f.affiliate_id)
     if f.mine:
         clauses.append(_authored_by(actor.user_id))
+    if f.updated:
+        clauses.append(updated_since_reviewed(actor))
     return clauses
 
 
@@ -105,8 +108,6 @@ def list_rows(session: Session, actor: Actor, f: Filters) -> list[Row]:
         .subquery()
     )
     order = (Submission.updated_at.desc(), Submission.id.desc()) if f.tab is Tab.DONE else (Submission.launch_date, Submission.id)
-    reviewed = last_reviewed_version_subquery(actor)
-    updated_since = (reviewed.c.version_no < Submission.current_version_no) if actor.role is Role.REVIEWER else false()
     rows = session.execute(
         select(
             Submission,
@@ -114,10 +115,9 @@ def list_rows(session: Session, actor: Actor, f: Filters) -> list[Row]:
             func.coalesce(counts.c.accepted_flags, 0),
             func.coalesce(counts.c.total_flags, 0),
             _authored_by(actor.user_id),
-            func.coalesce(updated_since, False),
+            updated_since_reviewed(actor),
         )
         .outerjoin(counts, counts.c.submission_id == Submission.id)
-        .outerjoin(reviewed, reviewed.c.submission_id == Submission.id)
         .where(*filter_clauses(actor, f))
         .options(selectinload(Submission.submitted_by), selectinload(Submission.affiliate))
         .order_by(*order)

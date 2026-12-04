@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, false, func, select
 from sqlalchemy.orm import Session
 
 from app.auth import Actor
@@ -181,13 +181,21 @@ def baseline_for(session: Session, actor: Actor, submission: Submission) -> Base
     return Baseline(version_no=version_no, copy_text=copy)
 
 
-def last_reviewed_version_subquery(actor: Actor):
-    """Per submission, the highest version this reviewer decided anything on (for the queue's
-    "updated since you reviewed" marker)."""
-    return (
-        select(ReviewEvent.submission_id.label("submission_id"), func.max(SubmissionVersion.version_no).label("version_no"))
-        .join(SubmissionVersion, SubmissionVersion.id == ReviewEvent.version_id)
-        .where(ReviewEvent.actor_id == actor.user_id, ReviewEvent.event_type.in_(REVIEW_EVENTS))
-        .group_by(ReviewEvent.submission_id)
-        .subquery()
+def updated_since_reviewed(actor: Actor) -> ColumnElement[bool]:
+    """True for submissions with a newer version than the last one this reviewer decided anything
+    on. False for submissions they never reviewed, and for every non-reviewer. One expression, so
+    the queue's marker, its filter and the counts can't disagree."""
+    if actor.role is not Role.REVIEWER:
+        return false()
+    last_reviewed = (
+        select(func.max(SubmissionVersion.version_no))
+        .join(ReviewEvent, ReviewEvent.version_id == SubmissionVersion.id)
+        .where(
+            ReviewEvent.submission_id == Submission.id,
+            ReviewEvent.actor_id == actor.user_id,
+            ReviewEvent.event_type.in_(REVIEW_EVENTS),
+        )
+        .correlate(Submission)
+        .scalar_subquery()
     )
+    return func.coalesce(last_reviewed < Submission.current_version_no, False)
