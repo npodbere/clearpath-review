@@ -34,7 +34,9 @@ export default function SubmissionPage() {
   const [stale, setStale] = useState<string | null>(null)
   const [pendingFlag, setPendingFlag] = useState<number | null>(null)
   const [flagErrors, setFlagErrors] = useState<Record<number, string>>({})
-  const [editing, setEditing] = useState(false)
+  // The draft of a new version, while editing. Kept by submission so a reload (after "it changed
+  // meanwhile") keeps what was typed, and another submission never shows it.
+  const [draft, setDraft] = useState<{ submissionId: number; copy: string } | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
 
   useEffect(() => {
@@ -91,6 +93,7 @@ export default function SubmissionPage() {
   const isReviewer = session?.actingAs.role === 'reviewer'
   const canUpdate = detail.allowed_actions.update.allowed
   const isSubmitter = !isReviewer && session?.user.id === detail.submitted_by.id
+  const editing = draft !== null && draft.submissionId === detail.id
 
   /** One flag save at a time (the cards wait while one is saving), so an older response can
    * never replace a newer one. Resolves true when saved. */
@@ -119,7 +122,7 @@ export default function SubmissionPage() {
     try {
       const next = await createVersion(detail.id, copy, version)
       setLoad({ status: 'ready', detail: next })
-      setEditing(false)
+      setDraft(null)
       setSelected(null)
       const carried = next.flags.filter((f) => f.carried_over).length
       setSaved(
@@ -230,7 +233,7 @@ export default function SubmissionPage() {
                 type="button"
                 className={styles.secondary}
                 onClick={() => {
-                  setEditing(true)
+                  setDraft({ submissionId: detail.id, copy: detail.current_version.copy_text })
                   setSaved(null)
                 }}
               >
@@ -240,10 +243,12 @@ export default function SubmissionPage() {
           </div>
           {editing ? (
             <VersionEditor
-              initialCopy={detail.current_version.copy_text}
+              copy={draft.copy}
+              onChange={(copy) => setDraft({ submissionId: detail.id, copy })}
+              currentCopy={detail.current_version.copy_text}
               submitLabel={detail.status === 'changes_requested' ? 'Resubmit for review' : `Save as v${version + 1}`}
               onSave={onSaveVersion}
-              onCancel={() => setEditing(false)}
+              onCancel={() => setDraft(null)}
             />
           ) : (
             <CopyView copy={detail.current_version.copy_text} flags={detail.flags} numbers={numbers} selected={selected} onSelect={setSelected} />

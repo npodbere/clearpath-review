@@ -5,7 +5,11 @@ import styles from '../scss/components/VersionEditor.module.scss'
 const MAX_COPY = 10_000
 
 type Props = {
-  initialCopy: string
+  /** The draft; the page keeps it, so it survives a reload of the submission. */
+  copy: string
+  onChange: (copy: string) => void
+  /** The current version's copy, to tell whether anything changed. */
+  currentCopy: string
   submitLabel: string
   /** Saves a new version; rejects with ApiError when the server refuses. */
   onSave: (copy: string) => Promise<void>
@@ -13,13 +17,12 @@ type Props = {
 }
 
 /** Edit the copy and save it as a new version. The pre-check runs again on save. */
-export default function VersionEditor({ initialCopy, submitLabel, onSave, onCancel }: Props) {
-  const [copy, setCopy] = useState(initialCopy)
+export default function VersionEditor({ copy, onChange, currentCopy, submitLabel, onSave, onCancel }: Props) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const id = useId()
   const length = Array.from(copy).length
-  const unchanged = copy === initialCopy
+  const unchanged = copy === currentCopy
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -49,7 +52,7 @@ export default function VersionEditor({ initialCopy, submitLabel, onSave, onCanc
         value={copy}
         disabled={saving}
         onChange={(e) => {
-          setCopy(e.target.value)
+          onChange(e.target.value)
           setError(null)
         }}
         aria-invalid={Boolean(error)}

@@ -259,6 +259,40 @@ describe('SubmissionPage', () => {
     expect(screen.getByLabelText(/Edit the copy/)).toHaveValue(COPY + ' ')
   })
 
+  it('keeps the draft through a reload when the copy changed meanwhile, then saves on the latest version', async () => {
+    sessionStore.signIn(sessionFor(priya))
+    const editable = { ...detail().allowed_actions, update: { allowed: true, reason: null } }
+    let current = detail({ allowed_actions: editable })
+    // Refuses the save as stale until it's for v2; GET returns whatever `current` is now.
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        const body = JSON.parse(String(init.body))
+        return Promise.resolve(
+          body.expected_version_no === 2
+            ? jsonResponse(detail({ current_version: { ...current.current_version, version_no: 3, copy_text: body.copy_text } }), 201)
+            : jsonResponse({ detail: "It's at v2 now, not v1. Reload to edit the latest.", code: 'stale_version' }, 409),
+        )
+      }
+      return Promise.resolve(jsonResponse(current))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Update copy' }))
+    await userEvent.clear(screen.getByLabelText(/Edit the copy/))
+    await userEvent.type(screen.getByLabelText(/Edit the copy/), 'My draft')
+    await userEvent.click(screen.getByRole('button', { name: 'Save as v2' }))
+    expect(await screen.findByText(/at v2 now/, { selector: 'span' })).toBeInTheDocument()
+
+    current = detail({ allowed_actions: editable, current_version: { ...detail().current_version, version_no: 2, copy_text: 'Someone else edited' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Reload' }))
+    expect(await screen.findByLabelText(/Edit the copy/)).toHaveValue('My draft')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save as v3' }))
+    expect(posts(fetchMock).at(-1)).toEqual(['/api/submissions/7/versions', { copy_text: 'My draft', expected_version_no: 2 }])
+    expect(await screen.findByText(/Saved v3/)).toBeInTheDocument()
+  })
+
   it('offers no editing when the server says no', async () => {
     sessionStore.signIn(sessionFor(priya))
     stubApi(detail({ allowed_actions: { ...detail().allowed_actions, update: { allowed: false, reason: 'Only the person who submitted it can update it.' } } }))

@@ -143,6 +143,14 @@ describe('NewSubmissionPage', () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ based_on_submission_id: 7, copy_text: 'Old copy' })
   })
 
+  it('keeps a prefilled title from a long rejected one within the limit', () => {
+    renderForm(priya, { from: { id: 7, title: 'x'.repeat(200), product: 'credit_card', channel: 'social', copy: 'Old copy' } })
+
+    const title = (screen.getByLabelText('Title') as HTMLInputElement).value
+    expect(title).toHaveLength(200)
+    expect(title.endsWith(' (new)')).toBe(true)
+  })
+
   it('says which partner an affiliate submits for', () => {
     vi.stubGlobal('fetch', vi.fn())
     renderForm(samLendFinder)

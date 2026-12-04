@@ -34,14 +34,14 @@
 .panel ins {
   text-decoration: underline;
   text-decoration-thickness: 2px;
-  color: var(--color-success);
-  background: var(--color-success-bg);
+  color: var(--color-text);
+  background: var(--color-diff-added-bg);
 }
 
 .panel del {
   text-decoration: line-through;
-  color: var(--color-danger);
-  background: var(--color-danger-bg);
+  color: var(--color-diff-removed);
+  background: var(--color-diff-removed-bg);
 }
 
 .srOnly {
