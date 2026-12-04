@@ -80,4 +80,22 @@ Rules that must never break are enforced by the database itself, not only by app
 - a dismissed flag always has a reason (whitespace doesn't count); a flag highlights a range **inside its version's copy, and its matched text is exactly that slice**, or no range at all (a whole-copy flag)
 - **versions are never edited** (flags point at character positions in a fixed text) and **the audit trail is append-only**: both are enforced by database triggers
 
+## Pre-check rules
+Before a reviewer opens a piece, the server checks its copy against ClearPath's rules (`backend/app/rules/`). Each finding becomes a flag on the exact words, with an explanation and a suggested fix. A person still decides every flag. These are **illustrative examples, not legal advice**: in real life compliance owns the list.
+
+| Rule | Catches | Applies to |
+|---|---|---|
+| `NO_GUARANTEE` | "guaranteed approval", "everyone gets approved" | all |
+| `NO_CREDIT_CHECK` | "no credit check" | all products |
+| `PREAPPROVED_VS_PREQUAL` | "pre-approved" (implies a firm offer) | mortgage, cards |
+| `RATE_NEEDS_APR` | a rate with no "APR" in the same sentence | all products |
+| `PAYMENT_TRIGGER` | "$199/month", "36 months", "$0 down" without the APR | personal loans |
+| `URGENCY_NO_DATE` | "act now", "limited time" with no end date in the same sentence | all |
+| `AFFILIATE_DISCLOSURE` | no "advertising partner" / "paid advertisement" line (whole copy) | affiliate submissions |
+| `MISSING_DISCLOSURE` | the product's required line is absent (whole copy) | per product |
+
+- **Dodges are cleaned up before matching:** zero-width and other invisible characters, non-breaking spaces, curly quotes, and hyphens slipped into words. Highlights are mapped back, so they land on the characters that were actually written.
+- **Whole words only** ("APR" isn't "April"), and the same words get at most one flag per rule.
+- **Known limits:** patterns miss rewording. The rules lean toward over-flagging, because a false flag costs one click and a miss costs a violation.
+
 If a VPN firewall blocks Docker's bridge network on Linux (the database accepts a connection and drops it), use the host-network override: `COMPOSE_FILE=docker-compose.yml:docker-compose.hostnet.yml docker compose up -d --wait db`.
