@@ -4,7 +4,7 @@ import { ApiError } from '../api/client'
 import { countSubmissions, listAffiliates, listSubmissions, queryString } from '../api/submissions'
 import type { Membership, QueueFilters, Ref, SubmissionSummary, Tab, TabCounts } from '../api/types'
 import StatusBadge from '../components/StatusBadge'
-import { DUE, parseFilters, plainStatus, tabsFor } from '../review/filters'
+import { apiFilters, DUE, parseFilters, plainStatus, tabsFor } from '../review/filters'
 import { CHANNEL, formatDate, PRODUCT } from '../review/labels'
 import { useSession } from '../session/useSession'
 import styles from '../scss/pages/QueuePage.module.scss'
@@ -35,11 +35,14 @@ export default function QueuePage() {
   const isReviewer = membership.role === 'reviewer'
   const url = parseFilters(params)
   const affiliateId = isReviewer ? url.affiliate_id : undefined
-  const mine = membership.role === 'marketer' && !url.all ? true : undefined
-  // Stable while the filters are the same, so it only refetches when they change.
+  // The filters other than the tab, stable while they're the same (switching tabs keeps the
+  // counts), so it only refetches when they change.
+  const withoutTab = new URLSearchParams(params)
+  withoutTab.delete('tab')
+  const filterSearch = withoutTab.toString()
   const base: Omit<QueueFilters, 'tab'> = useMemo(
-    () => ({ due: url.due, product: url.product, channel: url.channel, affiliate_id: affiliateId, mine }),
-    [url.due, url.product, url.channel, affiliateId, mine],
+    () => apiFilters(membership.role, parseFilters(new URLSearchParams(filterSearch))),
+    [membership.role, filterSearch],
   )
   const countsKey = `${queryString(base)}#${reloads}`
   const tabs = tabsFor(membership.role)
@@ -118,7 +121,7 @@ export default function QueuePage() {
   const current = rows?.key === rowsKey ? rows : null
   const list = current && 'value' in current ? current.value : null
   // Only filters that are actually sent (the partner filter is for reviewers).
-  const filtered = Boolean(url.due || url.product || url.channel || affiliateId)
+  const filtered = Boolean(url.due || url.product || url.channel || affiliateId || base.updated)
 
   return (
     <section>
@@ -221,6 +224,12 @@ export default function QueuePage() {
               Try again
             </button>
           </span>
+        )}
+        {isReviewer && (
+          <label className={styles.check}>
+            <input type="checkbox" checked={url.updated} onChange={(e) => setFilter('updated', e.target.checked ? '1' : undefined)} />
+            Updated since you reviewed
+          </label>
         )}
         {membership.role === 'marketer' && (
           <label className={styles.check}>
