@@ -128,9 +128,9 @@ RULES: tuple[Rule, ...] = (
         code="PAYMENT_TRIGGER",
         kind=Kind.NEEDS_COMPANION,
         severity=Severity.MEDIUM,
-        title="Payment or term without full terms",
-        explanation="A monthly payment, term length or down payment needs the APR and repayment terms with it.",
-        suggested_fix='Add the full terms in the same sentence, e.g. "$199/month for 36 months at 9.99% APR", or remove the payment.',
+        title="Payment or term without the APR",
+        explanation="A monthly payment, term length or down payment needs the APR stated with it, in the same sentence.",
+        suggested_fix='Add the APR in the same sentence, e.g. "$199/month for 36 months at 9.99% APR", or remove the payment.',
         triggers=(
             regex(r"\$ ?\d[\d,]*(?:\.\d{2})? ?(?:/ ?|per |a )(?:mo|month)(?!\w)"),
             regex(r"(?<![\w.])\d{1,3}[ -]?(?:months?|mos?)(?!\w)"),

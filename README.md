@@ -81,7 +81,7 @@ Rules that must never break are enforced by the database itself, not only by app
 - **versions are never edited** (flags point at character positions in a fixed text) and **the audit trail is append-only**: both are enforced by database triggers
 
 ## Pre-check rules
-Before a reviewer opens a piece, the server checks its copy against ClearPath's rules (`backend/app/rules/`). Each finding becomes a flag on the exact words, with an explanation and a suggested fix. A person still decides every flag. These are **illustrative examples, not legal advice**: in real life compliance owns the list.
+The rule engine (`backend/app/rules/`) checks copy against ClearPath's rules and returns findings on the exact words, each with an explanation and a suggested fix. It doesn't save anything yet: running it on every submission and storing the findings as flags comes with the submissions API. A person will still decide every flag. These are **illustrative examples, not legal advice**: in real life compliance owns the list.
 
 | Rule | Catches | Applies to |
 |---|---|---|
@@ -89,7 +89,7 @@ Before a reviewer opens a piece, the server checks its copy against ClearPath's 
 | `NO_CREDIT_CHECK` | "no credit check" | all products |
 | `PREAPPROVED_VS_PREQUAL` | "pre-approved" (implies a firm offer) | mortgage, cards |
 | `RATE_NEEDS_APR` | a rate with no "APR" in the same sentence | all products |
-| `PAYMENT_TRIGGER` | "$199/month", "36 months", "$0 down" without the APR | personal loans |
+| `PAYMENT_TRIGGER` | "$199/month", "36 months", "$0 down" without the APR in the same sentence | personal loans |
 | `URGENCY_NO_DATE` | "act now", "limited time" with no end date in the same sentence | all |
 | `AFFILIATE_DISCLOSURE` | no "advertising partner" / "paid advertisement" line (whole copy) | affiliate submissions |
 | `MISSING_DISCLOSURE` | the product's required line is absent (whole copy) | per product |

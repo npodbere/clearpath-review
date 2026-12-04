@@ -7,8 +7,10 @@ from app.models import Channel, Product, Severity
 from app.rules.catalog import RULES, Kind, Rule
 from app.rules.text import Normalized, normalize
 
-# A sentence ends at . ! or ? followed by a space, or at a line break. "5.99%" stays one sentence.
-SENTENCE_END = re.compile(r"(?<=[.!?])[\"')\]]*[ \n]|\n")
+# A sentence ends at . ! or ? followed by a space, or at a line break. "5.99%" stays one sentence,
+# and so does "Dec. 1st": the period after a month abbreviation isn't the end of a sentence.
+MONTH_ABBREVIATION = r"(?<!\b(?:jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)\.)(?<!\bsept\.)"
+SENTENCE_END = re.compile(rf"(?<=[.!?]){MONTH_ABBREVIATION}[\"')\]]*[ \n]|\n", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
