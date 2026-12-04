@@ -1,0 +1,12 @@
+# Optional override for Linux machines where a VPN firewall blocks Docker's bridge network
+# (a published port accepts the connection and then drops it). Runs Postgres on the host
+# network on port 5433 instead. Use it with:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.hostnet.yml docker compose up -d --wait db
+# or put that COMPOSE_FILE line in a local, git-ignored .env file.
+services:
+  db:
+    network_mode: host
+    ports: !reset []
+    command: ["postgres", "-p", "5433"]
+    environment:
+      PGPORT: "5433"
