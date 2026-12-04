@@ -26,6 +26,7 @@ from app.models import (
 )
 from app.permissions import allowed_actions, sees_internal
 from app.queue import Due, Filters, Tab, list_rows, tab_counts
+from app.versions import baseline_for, create_version
 from app.submissions import (
     MAX_COPY,
     MAX_TITLE,
@@ -117,12 +118,18 @@ class SubmissionSummary(BaseModel):
     total_flags: int
     updated_at: datetime
     yours: bool  # you submitted it or wrote a version: you can't review it
+    updated_since_you_reviewed: bool  # reviewers: a newer version than the one you last decided on
 
 
 class TabCounts(BaseModel):
     needs_review: int
     waiting: int
     done: int
+
+
+class BaselineOut(BaseModel):
+    version_no: int
+    copy_text: str
 
 
 class SubmissionDetail(BaseModel):
@@ -143,6 +150,13 @@ class SubmissionDetail(BaseModel):
     versions: list[VersionOut]
     history: list[EventOut]
     allowed_actions: dict[str, ActionOut]
+    # For "what changed": the version you last looked at, when it's older than the current one.
+    baseline: BaselineOut | None
+
+
+class NewVersionIn(BaseModel):
+    copy_text: str = Field(max_length=MAX_COPY)
+    expected_version_no: int  # the version on screen when editing started
 
 
 # --- builders --------------------------------------------------------------------------------
@@ -218,6 +232,7 @@ def build_detail(session: Session, actor: Actor, s: Submission) -> SubmissionDet
         versions=[VersionOut(version_no=v.version_no, created_at=v.created_at, created_by=_ref(v.created_by)) for v in s.versions],
         history=[_event_out(e) for e in history(session, s, include_internal=internal)],
         allowed_actions={name: ActionOut(allowed=a.allowed, reason=a.reason) for name, a in actions.items()},
+        baseline=(lambda b: BaselineOut(version_no=b.version_no, copy_text=b.copy_text) if b else None)(baseline_for(session, actor, s)),
     )
 
 
@@ -258,6 +273,7 @@ def list_submissions(
             total_flags=r.total_flags,
             updated_at=r.submission.updated_at,
             yours=r.yours,
+            updated_since_you_reviewed=r.updated_since_you_reviewed,
         )
         for r in list_rows(session, actor, filters)
     ]
@@ -280,6 +296,16 @@ def create(
     """Submit marketing copy: saves version 1 and its pre-check flags in one transaction."""
     created = create_submission(session, actor, NewSubmission(**body.model_dump()))
     return build_detail(session, actor, get_visible_submission(session, actor, created.id))
+
+
+@router.post("/{submission_id}/versions", response_model=SubmissionDetail, status_code=status.HTTP_201_CREATED)
+def new_version(
+    submission_id: int, body: NewVersionIn, actor: Actor = Depends(get_actor), session: Session = Depends(get_session)
+) -> SubmissionDetail:
+    """Update the copy (during review, after a change request, or after approval): a new version,
+    pre-checked again, with decisions carried over where the same rule flags the same words."""
+    create_version(session, actor, submission_id, body.copy_text, body.expected_version_no)
+    return build_detail(session, actor, get_visible_submission(session, actor, submission_id))
 
 
 @router.get("/{submission_id}", response_model=SubmissionDetail)
