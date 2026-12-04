@@ -171,7 +171,12 @@ def upgrade() -> None:
             END IF;
             SELECT copy_text INTO copy FROM submission_version WHERE id = NEW.version_id;
             IF copy IS NULL THEN
-                RETURN NEW;  -- unknown version: the foreign key reports it
+                -- Not visible to this transaction: it doesn't exist, or another transaction created
+                -- it and hasn't committed. Reject rather than store a highlight we couldn't check
+                -- (the foreign key alone would wait for that commit and then accept the row).
+                RAISE EXCEPTION 'flag refers to version %, which isn''t visible to check the highlight against',
+                    NEW.version_id
+                    USING ERRCODE = 'foreign_key_violation';
             END IF;
             IF NEW.end_pos > char_length(copy) THEN
                 RAISE EXCEPTION 'flag highlight %-% is outside the copy (% characters)',
