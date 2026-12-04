@@ -126,6 +126,21 @@ Steps 1 and 2 and the demo reset exist only with `DEMO_MODE` on; without it they
 - **The submission row is locked during a decision,** so two reviewers can't decide on a stale view at once, and the audit events are written in the same transaction.
 - **What submitters see:** accepted flags, decisions and shared notes. Dismissals show as dismissed; the reason and internal notes stay internal (hidden from affiliates).
 
+## Versions: fix and resubmit
+`POST /api/submissions/{id}/versions` with `{copy_text, expected_version_no}`: the submitter, in the role they submitted with, saves a new version of the copy. Only the copy changes; title, product, channel and launch date stay (a different piece is a new submission).
+
+| Status before | After | Logged as |
+|---|---|---|
+| In review | stays in review | updated during review |
+| Changes requested | back in review | resubmitted |
+| Approved | back in review; the approval stays recorded on the version it was given for | resubmitted |
+| Rejected | refused (409 `final`): start a new submission from this copy | |
+
+- **Refused:** the same copy again, ignoring spacing (409 `identical_copy`); an outdated view, when a newer version was saved meanwhile (409 `stale_version`); blank copy (422).
+- **One transaction:** lock the submission, save the version (versions are never edited), run the pre-check, carry over decisions, log the event.
+- **Carry-over:** a decided flag on the previous version keeps its decision (who, when, why) when the same rule flags the same words, one decision per occurrence. It's marked "carried over" and can be reopened. A confirmed issue on unchanged words stays confirmed, so it still blocks approval.
+- **"What changed":** the detail includes `baseline`, the copy of the version to compare with. For a reviewer, that's the last version they decided anything on; for the submitter, the version the last review decision was made on. It's empty when there's nothing older to compare. The queue marks rows that are `updated_since_you_reviewed`.
+
 ## Data model
 Seven tables: `affiliate`, `app_user`, `membership` (a person can hold several roles, e.g. marketer and reviewer, or affiliate at two partners), `submission`, `submission_version`, `flag` and `review_event` (the audit trail).
 
