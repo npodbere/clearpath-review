@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { ApiError } from '../api/client'
-import { decideFlag, decideSubmission, getSubmission } from '../api/submissions'
+import { createVersion, decideFlag, decideSubmission, getSubmission } from '../api/submissions'
 import type { Flag, FlagDecision, SubmissionDecision, SubmissionDetail } from '../api/types'
 import CopyView from '../components/CopyView'
 import DecisionBar from '../components/DecisionBar'
 import FlagCard from '../components/FlagCard'
 import History from '../components/History'
 import StatusBadge from '../components/StatusBadge'
+import VersionEditor from '../components/VersionEditor'
+import WhatChanged from '../components/WhatChanged'
 import { numbered } from '../review/highlights'
 import { CHANNEL, formatDate, PRODUCT } from '../review/labels'
 import { useSession } from '../session/useSession'
@@ -32,6 +34,8 @@ export default function SubmissionPage() {
   const [stale, setStale] = useState<string | null>(null)
   const [pendingFlag, setPendingFlag] = useState<number | null>(null)
   const [flagErrors, setFlagErrors] = useState<Record<number, string>>({})
+  const [editing, setEditing] = useState(false)
+  const [saved, setSaved] = useState<string | null>(null)
 
   useEffect(() => {
     if (!validId) return
@@ -85,6 +89,8 @@ export default function SubmissionPage() {
   const numbers = numbered(detail.flags)
   const openCount = detail.flags.filter((f) => f.status === 'open').length
   const isReviewer = session?.actingAs.role === 'reviewer'
+  const canUpdate = detail.allowed_actions.update.allowed
+  const isSubmitter = !isReviewer && session?.user.id === detail.submitted_by.id
 
   /** One flag save at a time (the cards wait while one is saving), so an older response can
    * never replace a newer one. Resolves true when saved. */
@@ -105,6 +111,27 @@ export default function SubmissionPage() {
       return false
     } finally {
       setPendingFlag(null)
+    }
+  }
+
+  /** A new version of the copy: the server runs the pre-check again and carries decisions over. */
+  async function onSaveVersion(copy: string) {
+    try {
+      const next = await createVersion(detail.id, copy, version)
+      setLoad({ status: 'ready', detail: next })
+      setEditing(false)
+      setSelected(null)
+      const carried = next.flags.filter((f) => f.carried_over).length
+      setSaved(
+        `Saved v${next.current_version.version_no}${next.status === 'in_review' && detail.status !== 'in_review' ? ' and sent back for review' : ''}. ` +
+          (next.flags.length === 0
+            ? 'The pre-check found nothing.'
+            : `The pre-check found ${next.flags.length} possible issue${next.flags.length === 1 ? '' : 's'}` +
+              (carried ? `; ${carried} kept ${carried === 1 ? 'its' : 'their'} earlier decision.` : '.')),
+      )
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'stale_version') setStale(error.message)
+      throw error // the editor shows the reason
     }
   }
 
@@ -141,6 +168,48 @@ export default function SubmissionPage() {
         </p>
       )}
 
+      {saved && (
+        <p className={styles.submitted} role="status">
+          {saved}
+        </p>
+      )}
+
+      {detail.baseline && isReviewer && (
+        <p className={styles.updated} role="status">
+          Updated to v{version} since you last reviewed (v{detail.baseline.version_no}). Decisions on unchanged words were
+          kept and are marked "Carried over".
+        </p>
+      )}
+      {detail.baseline && (
+        <WhatChanged
+          heading={isReviewer ? 'What changed since you last reviewed' : 'Your changes since the review'}
+          fromVersion={detail.baseline.version_no}
+          toVersion={version}
+          before={detail.baseline.copy_text}
+          after={detail.current_version.copy_text}
+        />
+      )}
+
+      {isSubmitter && detail.status === 'rejected' && (
+        <p className={styles.rejected}>
+          This submission is final.{' '}
+          <Link
+            to="/submissions/new"
+            state={{
+              from: {
+                id: detail.id,
+                title: detail.title,
+                product: detail.product,
+                channel: detail.channel,
+                copy: detail.current_version.copy_text,
+              },
+            }}
+          >
+            Start a new submission from this copy
+          </Link>
+        </p>
+      )}
+
       {stale && (
         <div className={styles.stale} role="alert">
           <span>{stale}</span>
@@ -152,10 +221,33 @@ export default function SubmissionPage() {
 
       <div className={styles.columns}>
         <section aria-labelledby="copy-heading">
-          <h2 id="copy-heading" className={styles.heading}>
-            Copy · v{version}
-          </h2>
-          <CopyView copy={detail.current_version.copy_text} flags={detail.flags} numbers={numbers} selected={selected} onSelect={setSelected} />
+          <div className={styles.copyHeader}>
+            <h2 id="copy-heading" className={styles.heading}>
+              Copy · v{version}
+            </h2>
+            {canUpdate && !editing && (
+              <button
+                type="button"
+                className={styles.secondary}
+                onClick={() => {
+                  setEditing(true)
+                  setSaved(null)
+                }}
+              >
+                {detail.status === 'changes_requested' ? 'Resubmit with changes' : 'Update copy'}
+              </button>
+            )}
+          </div>
+          {editing ? (
+            <VersionEditor
+              initialCopy={detail.current_version.copy_text}
+              submitLabel={detail.status === 'changes_requested' ? 'Resubmit for review' : `Save as v${version + 1}`}
+              onSave={onSaveVersion}
+              onCancel={() => setEditing(false)}
+            />
+          ) : (
+            <CopyView copy={detail.current_version.copy_text} flags={detail.flags} numbers={numbers} selected={selected} onSelect={setSelected} />
+          )}
         </section>
 
         <section aria-labelledby="flags-heading">

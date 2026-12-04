@@ -272,6 +272,7 @@ export default function QueuePage() {
                   <td>
                     <Link to={`/submissions/${s.id}`}>{s.title}</Link>
                     {isReviewer && s.yours && <span className={styles.yours}>Your submission</span>}
+                    {isReviewer && s.updated_since_you_reviewed && <span className={styles.updated}>Updated since you reviewed</span>}
                   </td>
                   <td>{isReviewer ? <StatusBadge status={s.status} /> : plainStatus(s)}</td>
                   {isReviewer && <td>{s.open_flags === 0 ? 'None' : `${s.open_flags} of ${s.total_flags}`}</td>}

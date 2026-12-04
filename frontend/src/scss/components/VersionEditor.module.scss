@@ -1,0 +1,71 @@
+@use '../buttons';
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+
+  textarea {
+    width: 100%;
+    padding: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    font: inherit;
+    font-size: var(--text-lg);
+    line-height: 1.7;
+    resize: vertical;
+
+    &[aria-invalid='true'] {
+      border-color: var(--color-danger);
+    }
+  }
+}
+
+.label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.count,
+.over {
+  margin: 0;
+  font-size: var(--text-sm);
+  text-align: right;
+  color: var(--color-text-muted);
+}
+
+.over {
+  color: var(--color-danger);
+}
+
+.error {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.primary {
+  @include buttons.primary;
+}
+
+.secondary {
+  @include buttons.secondary;
+}
+
+.hint {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}

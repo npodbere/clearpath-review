@@ -121,3 +121,35 @@
   color: var(--color-success);
   background: var(--color-success-bg);
 }
+
+.updated {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  color: var(--color-accent);
+  background: var(--color-accent-bg);
+}
+
+.rejected {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-surface-muted);
+
+  a {
+    font-weight: 600;
+    color: var(--color-accent);
+  }
+}
+
+.copyHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+
+  h2 {
+    margin: 0;
+  }
+}
