@@ -4,6 +4,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_JWT_SECRET = "dev-only-not-a-secret-change-me-in-production"
 MIN_PRODUCTION_SECRET_LENGTH = 32
+# Only these values relax the production checks. Anything else, including a missing or
+# mistyped ENVIRONMENT, is treated as production: a forgotten setting fails closed.
+DEVELOPMENT_ENVIRONMENTS = frozenset({"development", "dev", "local", "test"})
 
 
 class Settings(BaseSettings):
@@ -11,8 +14,8 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    # "production" on Railway; anything else is treated as development.
-    environment: str = "development"
+    # Production unless explicitly a development value (see DEVELOPMENT_ENVIRONMENTS).
+    environment: str = "production"
     database_url: str = "postgresql+psycopg://clearpath:clearpath@localhost:5433/clearpath"
     # Built React app. Served by FastAPI when it exists, so production is one service.
     frontend_dist: str = "../frontend/dist"
@@ -23,7 +26,7 @@ class Settings(BaseSettings):
 
     @property
     def is_production(self) -> bool:
-        return self.environment.lower() == "production"
+        return self.environment.strip().lower() not in DEVELOPMENT_ENVIRONMENTS
 
 
 class InsecureProductionSettings(RuntimeError):
