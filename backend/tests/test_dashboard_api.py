@@ -159,3 +159,22 @@ def test_an_issue_confirmed_on_two_versions_counts_once(client, seeded):
     confirm(client, seeded, PRIYA_EMAIL, "RATE_NEEDS_APR", decision="reopen", version=2)
     confirm(client, seeded, PRIYA_EMAIL, "RATE_NEEDS_APR", version=2)
     assert issues(client, maya(seeded))["total"] == 1
+
+
+def test_reopening_or_dismissing_on_a_later_version_removes_the_confirmation(client, seeded):
+    # The latest decision on an issue is what counts: reopened means "not decided", dismissed
+    # means "not an issue", even though v1 still records the earlier confirmation.
+    confirm(client, seeded, PRIYA_EMAIL, "RATE_NEEDS_APR")
+    new_version(client, priya(seeded), PRIYA_EMAIL, "New first line. " + V1)
+    confirm(client, seeded, PRIYA_EMAIL, "RATE_NEEDS_APR", decision="reopen", version=2)
+    assert issues(client, maya(seeded))["total"] == 0
+    confirm(client, seeded, PRIYA_EMAIL, "RATE_NEEDS_APR", decision="dismiss", version=2)
+    assert issues(client, maya(seeded))["total"] == 0
+
+
+def test_an_issue_fixed_in_a_later_version_still_counts(client, seeded):
+    # Confirmed on v1, gone from v2: exactly the mistake worth coaching on.
+    confirm(client, seeded, PRIYA_EMAIL, "RATE_NEEDS_APR")
+    new_version(client, priya(seeded), PRIYA_EMAIL, V1.replace("5.99%", "5.99% APR"))
+    body = issues(client, maya(seeded))
+    assert (body["total"], body["by_rule"][0]["rule_code"]) == (1, "RATE_NEEDS_APR")

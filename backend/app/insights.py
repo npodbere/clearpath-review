@@ -5,8 +5,8 @@ rounds is the throughput goal)."""
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import distinct, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import exists, func, select
+from sqlalchemy.orm import Session, aliased
 
 from app.models import Affiliate, Flag, FlagStatus, Submission, SubmissionVersion
 from app.rules.catalog import RULES
@@ -39,28 +39,29 @@ class RecurringIssues:
 
 
 def recurring_issues(session: Session, days: int, limit: int = 5) -> RecurringIssues:
-    """Issues reviewers confirmed in the last `days` days.
+    """Issues reviewers confirmed in the last `days` days, by their latest decision.
 
-    One issue is one flag together with the copies carried over from it to later versions (they
-    share the first flag of the chain). It counts once if any of them was confirmed in the period:
-    a decision that was only carried over keeps its original date, and a carried flag that was
-    reopened and confirmed again counts as confirmed on that later date.
+    One issue is a flag together with the copies carried over from it to later versions. A
+    decision is carried to at most one flag on the next version, so each issue has exactly one
+    latest flag: the one nothing was carried from yet. Only that flag's decision counts:
+    - confirmed (accepted), dated in the period: counted once. A decision that was only carried
+      over keeps its original date; one reopened and confirmed again is dated when re-confirmed.
+    - reopened or dismissed on a later version: not counted, though the earlier version still
+      records the confirmation (the audit log keeps the full story).
+    - confirmed and then fixed (no flag on the next version): counted, it was a real mistake.
 
     `total` counts every such issue, including internal submissions (which have no partner) and
     rules beyond the top `limit` shown in `by_rule`; `by_rule` and `by_partner` are the top `limit`."""
     since = datetime.now(UTC) - timedelta(days=days)
-    chain = select(Flag.id.label("flag_id"), Flag.id.label("first_id")).where(Flag.carried_from_flag_id.is_(None)).cte("chain", recursive=True)
-    chain = chain.union_all(select(Flag.id, chain.c.first_id).join(chain, Flag.carried_from_flag_id == chain.c.flag_id))
-    issue = func.count(distinct(chain.c.first_id))
-    confirmed = (Flag.status == FlagStatus.ACCEPTED, Flag.decided_at >= since, Flag.rule_code.is_not(None))
+    later = aliased(Flag)
+    latest = ~exists().where(later.carried_from_flag_id == Flag.id)
+    confirmed = (Flag.status == FlagStatus.ACCEPTED, Flag.decided_at >= since, Flag.rule_code.is_not(None), latest)
+    issue = func.count(Flag.id)
 
-    rule_rows = session.execute(
-        select(Flag.rule_code, issue).join(chain, chain.c.flag_id == Flag.id).where(*confirmed).group_by(Flag.rule_code).order_by(issue.desc(), Flag.rule_code)
-    ).all()
+    rule_rows = session.execute(select(Flag.rule_code, issue).where(*confirmed).group_by(Flag.rule_code).order_by(issue.desc(), Flag.rule_code)).all()
     partner_rows = session.execute(
         select(Affiliate.id, Affiliate.name, issue)
         .select_from(Flag)
-        .join(chain, chain.c.flag_id == Flag.id)
         .join(SubmissionVersion, SubmissionVersion.id == Flag.version_id)
         .join(Submission, Submission.id == SubmissionVersion.submission_id)
         .join(Affiliate, Affiliate.id == Submission.affiliate_id)
@@ -71,7 +72,7 @@ def recurring_issues(session: Session, days: int, limit: int = 5) -> RecurringIs
     ).all()
     return RecurringIssues(
         days=days,
-        total=sum(n for _, n in rule_rows),  # an issue keeps one rule along its chain, so no double count
+        total=sum(n for _, n in rule_rows),  # one latest flag per issue, so no double count
         by_rule=[RuleCount(code, RULE_TITLES.get(code, code), n) for code, n in rule_rows[:limit]],
         by_partner=[PartnerCount(aid, name, n) for aid, name, n in partner_rows],
     )
