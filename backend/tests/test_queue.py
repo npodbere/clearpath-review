@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select, text
 
 from app.dates import today
-from app.models import Role, Submission, SubmissionVersion, User
+from app.models import Affiliate, Role, Submission, SubmissionVersion, User
 from tests.people import JORDAN_POST, PRIYA_EMAIL, SAM_LANDING, as_, maya, priya, sam_lendfinder
 from tests.test_review import decide, decide_flag, flags_of
 
@@ -53,6 +53,21 @@ def test_counts_always_match_the_list(client, mixed):
 def test_counts_stay_within_what_the_role_may_see(client, mixed):
     assert counts(client, sam_lendfinder(mixed)) == {"needs_review": 1, "waiting": 0, "done": 0}
     assert counts(client, as_(mixed, "Taylor Brooks", Role.AFFILIATE, "CardCompare")) == {"needs_review": 0, "waiting": 0, "done": 0}
+
+
+def test_an_affiliate_cannot_filter_their_way_into_another_partner(client, seeded):
+    """Sam acting for LendFinder asks for RateScout's work: nothing, on both endpoints."""
+    lendfinder, ratescout = (seeded.scalar(select(Affiliate.id).where(Affiliate.name == n)) for n in ("LendFinder", "RateScout"))
+    seeded.execute(text("UPDATE submission SET affiliate_id = :r WHERE id = :id"), {"r": ratescout, "id": PRIYA_EMAIL})
+    seeded.commit()  # RateScout now has a submission, so an empty answer means "not allowed", not "none exist"
+
+    assert ids(client, sam_lendfinder(seeded), affiliate_id=ratescout) == []
+    assert counts(client, sam_lendfinder(seeded), affiliate_id=ratescout) == {"needs_review": 0, "waiting": 0, "done": 0}
+    # Control: the partner of the role being used.
+    assert ids(client, sam_lendfinder(seeded), affiliate_id=lendfinder) == [SAM_LANDING]
+    assert counts(client, sam_lendfinder(seeded), affiliate_id=lendfinder) == {"needs_review": 1, "waiting": 0, "done": 0}
+    # And the reviewer sees RateScout's work through the same filter.
+    assert ids(client, maya(seeded), affiliate_id=ratescout) == [PRIYA_EMAIL]
 
 
 def test_due_filters_use_the_launch_date(client, seeded):
