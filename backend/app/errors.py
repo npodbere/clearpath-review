@@ -2,6 +2,7 @@
 people read `detail`. Response body: {"detail": "...", "code": "..."}."""
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 
@@ -25,8 +26,16 @@ def not_found(code: str, detail: str) -> ApiError:
     return ApiError(404, code, detail)
 
 
+def conflict(code: str, detail: str) -> ApiError:
+    return ApiError(409, code, detail)
+
+
 def unprocessable(code: str, detail: str) -> ApiError:
     return ApiError(422, code, detail)
+
+
+def _field(error: dict) -> str:
+    return ".".join(str(part) for part in error.get("loc", ()) if part not in ("body", "query", "path", "header"))
 
 
 def register_error_handlers(app: FastAPI) -> None:
@@ -37,4 +46,14 @@ def register_error_handlers(app: FastAPI) -> None:
             status_code=exc.status_code,
             content={"detail": exc.detail, "code": exc.code},
             headers=headers,
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def handle_validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+        # Same shape as every other error, plus the per-field list for forms.
+        errors = [{"field": _field(e), "message": e.get("msg", "is invalid")} for e in exc.errors()]
+        detail = "; ".join(f"{e['field']}: {e['message']}" if e["field"] else e["message"] for e in errors)
+        return JSONResponse(
+            status_code=422,
+            content={"detail": detail or "Invalid input.", "code": "invalid_input", "errors": errors},
         )
