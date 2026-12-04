@@ -1,0 +1,40 @@
+# ClearPath Review
+
+A review workbench for ClearPath Financial's compliance marketing team. It replaces the Excel and email process that's slowing launches: every submission arrives complete, is pre-checked against ClearPath's rules before a reviewer opens it, and resubmissions show only what changed.
+
+> Work in progress: built in checkpoints, one pull request each. This README grows with them.
+
+## The problem, as I understood it
+ClearPath sells personal loans, credit cards and mortgage prequalification online, through its own marketing and affiliate partners. Compliance reviews that marketing in Excel and email, and it has become the bottleneck for growth. The goal is **throughput**: more reviews finished, in fewer rounds, by the same team.
+
+Assumptions (the brief allows reasonable ones):
+- Reviewers, internal marketers and affiliate partners all use the product. Affiliates are a large share of the volume.
+- Most compliance issues in this kind of marketing repeat (rates without APR, guarantees of approval, "pre-approved" claims, missing disclosures), so many can be caught automatically and shown to a human reviewer.
+- A person always makes the decision. The product speeds reviewers up; it never approves anything by itself.
+
+## Stack
+- **Backend:** Python 3.12, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL
+- **Frontend:** React + TypeScript, built with Vite. Styling is **SCSS Modules** (styles scoped per component) on top of one set of design tokens (`src/styles/_tokens.scss`). No CSS framework: the look is a dense, neutral work tool, with color reserved for meaning (red for open issues, amber for overdue, green for approved).
+- **Production:** one service on Railway: FastAPI serves the API under `/api` and the built React app for everything else, with Railway Postgres
+
+## Run it locally
+Requirements: Python 3.12 with [uv](https://docs.astral.sh/uv/), Node 22, Docker.
+
+```bash
+# 1. Database (Postgres 17 on localhost:5433)
+docker compose up -d --wait db
+
+# 2. API on http://localhost:8000 (interactive docs at /docs)
+cd backend
+uv sync
+uv run uvicorn app.main:app --reload
+
+# 3. UI on http://localhost:5173 (forwards /api to the API)
+cd frontend
+npm install
+npm run dev
+```
+
+Tests: `cd backend && uv run pytest`
+
+If a VPN firewall blocks Docker's bridge network on Linux (the database accepts a connection and drops it), use the host-network override: `COMPOSE_FILE=docker-compose.yml:docker-compose.hostnet.yml docker compose up -d --wait db`.
