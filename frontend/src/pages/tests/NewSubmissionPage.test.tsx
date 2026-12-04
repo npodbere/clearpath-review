@@ -55,6 +55,17 @@ describe('NewSubmissionPage', () => {
     })
   })
 
+  it('locks the fields while submitting', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
+    renderForm(priya)
+    await fillIn()
+    await userEvent.click(screen.getByRole('button', { name: 'Submit for review' }))
+    for (const label of ['Title', 'Product', 'Channel', 'Launch date', 'Marketing copy']) {
+      expect(screen.getByLabelText(label)).toBeDisabled()
+    }
+    expect(screen.getByRole('button', { name: 'Submitting…' })).toBeDisabled()
+  })
+
   it('checks required fields before sending anything', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)

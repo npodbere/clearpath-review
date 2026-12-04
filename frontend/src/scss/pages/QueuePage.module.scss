@@ -172,3 +172,9 @@
 .retry {
   @include buttons.secondary;
 }
+
+.inlineError {
+  padding-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--color-danger);
+}
