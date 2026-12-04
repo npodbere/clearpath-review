@@ -32,6 +32,13 @@
   margin: 0;
   font-size: var(--text-md);
   font-weight: 600;
+  line-height: 1.3;
+}
+
+// Number cards reserve two lines for the title, so the numbers line up across a row whether a
+// title wraps or not. (The wide card's title is always one line.)
+.card:not(.wide) .title {
+  min-height: calc(2 * 1.3em);
 }
 
 .subtitle {
