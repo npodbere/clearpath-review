@@ -53,7 +53,8 @@ export default function SubmissionPage() {
         if (controller.signal.aborted) return
         const notFound = error instanceof ApiError && error.status === 404
         // The API gives the same 404 for a missing id and one this role can't see. The hint about
-        // roles is for the demo, where one person switches roles; production says "Not found".
+        // roles is for the demo, where one person switches roles. Future work: production should
+        // show just "Not found" (README, "What production would need").
         setLoad({
           status: 'error',
           notFound,
