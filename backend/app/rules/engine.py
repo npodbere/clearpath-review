@@ -8,9 +8,10 @@ from app.rules.catalog import RULES, Kind, Rule
 from app.rules.text import Normalized, normalize
 
 # A sentence ends at . ! or ? followed by a space, or at a line break. "5.99%" stays one sentence,
-# and so does "Dec. 1st": the period after a month abbreviation isn't the end of a sentence.
-MONTH_ABBREVIATION = r"(?<!\b(?:jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)\.)(?<!\bsept\.)"
-SENTENCE_END = re.compile(rf"(?<=[.!?]){MONTH_ABBREVIATION}[\"')\]]*[ \n]|\n", re.IGNORECASE)
+# and so does "Dec. 1st": a month abbreviation's period followed by a day isn't the end of a
+# sentence. Only then: "9.99% APR. Pay $199/month." is still two sentences.
+DATE_ABBREVIATION = r"(?!(?<=\b(?:jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)\.) \d)(?!(?<=\bsept\.) \d)"
+SENTENCE_END = re.compile(rf"(?<=[.!?]){DATE_ABBREVIATION}[\"')\]]*[ \n]|\n", re.IGNORECASE)
 
 
 @dataclass(frozen=True)

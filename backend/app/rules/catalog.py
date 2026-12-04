@@ -8,13 +8,21 @@ Three kinds of checks:
 - REQUIRED: something the copy must contain somewhere (a disclosure). A whole-copy finding.
 """
 
+import calendar
 import enum
 import re
 from dataclasses import dataclass
+from typing import Protocol
 
 from app.models import Channel, Product, Severity
 
 FLAGS = re.IGNORECASE
+
+
+class Matcher(Protocol):
+    """Anything with re.Pattern's search(): a compiled pattern, or a pattern with extra checks."""
+
+    def search(self, text: str) -> object | None: ...
 
 
 class Kind(enum.Enum):
@@ -34,7 +42,7 @@ class Rule:
     triggers: tuple[re.Pattern[str], ...] = ()
     # NEEDS_COMPANION: any of these in the same sentence clears the trigger.
     # REQUIRED: any of these anywhere in the copy satisfies the rule.
-    companions: tuple[re.Pattern[str], ...] = ()
+    companions: tuple[Matcher, ...] = ()
     products: frozenset[Product] | None = None  # None = every product
     channels: frozenset[Channel] | None = None  # None = every channel
     affiliate_only: bool = False
@@ -61,12 +69,34 @@ def regex(pattern: str, flags: int = FLAGS) -> re.Pattern[str]:
 # "APR" in capitals only (so "Apr 30" isn't an APR), or spelled out.
 APR = (regex(r"(?<!\w)APR(?!\w)", 0), phrase("annual percentage rate"))
 MONTH = r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
-# An end date: "May 31", "Dec. 1st", "12/31", "12/31/2026", "31 December".
-DATE = regex(
-    rf"(?<!\w){MONTH}\.? \d{{1,2}}(?:st|nd|rd|th)?(?!\d)"
-    r"|(?<![\d/])\d{1,2}/\d{1,2}(?:/\d{2,4})?(?![\d/])"
-    rf"|(?<!\d)\d{{1,2}}(?:st|nd|rd|th)? (?:of )?{MONTH}(?!\w)"
-)
+MONTH_NUMBERS = {name: i for i, name in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
+
+
+class EndDate:
+    """An end date that could exist: "May 31", "Dec. 1st", "12/31", "12/31/2026", "31 December".
+    "Dec 45", "13/45" and "Feb 30" look like dates but don't count."""
+
+    PATTERN = regex(
+        rf"(?<!\w)(?P<month_a>{MONTH})\.? (?P<day_a>\d{{1,2}})(?:st|nd|rd|th)?(?!\d)"
+        r"|(?<![\d/])(?P<month_b>\d{1,2})/(?P<day_b>\d{1,2})(?:/\d{2,4})?(?![\d/])"
+        rf"|(?<!\d)(?P<day_c>\d{{1,2}})(?:st|nd|rd|th)? (?:of )?(?P<month_c>{MONTH})(?!\w)"
+    )
+
+    def search(self, text: str) -> re.Match[str] | None:
+        return next((m for m in self.PATTERN.finditer(text) if self._possible(m)), None)
+
+    @staticmethod
+    def _possible(m: re.Match[str]) -> bool:
+        if m["month_b"]:
+            month, day = int(m["month_b"]), int(m["day_b"])
+        else:
+            month = MONTH_NUMBERS[(m["month_a"] or m["month_c"])[:3].lower()]
+            day = int(m["day_a"] or m["day_c"])
+        # A leap year, so "Feb 29" counts: the year is often left out.
+        return 1 <= month <= 12 and 1 <= day <= calendar.monthrange(2028, month)[1]
+
+
+DATE = EndDate()
 
 # --- the rules -------------------------------------------------------------------------------
 
