@@ -2,17 +2,23 @@
 
     uv run python -m app.seed
 
-Checkpoint 2 seeds the people, affiliates and memberships (the "Choose who you are" list).
-Submissions, flags and history are added in later checkpoints.
+People, affiliates and memberships (the "Choose who you are" list), plus a few submissions
+created through the real submit flow, so their flags come from the actual rules. The full set
+of sample stories comes later.
 
 All emails and websites use the reserved .example domain, so nothing points at a real company.
 """
 
+from datetime import timedelta
+
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.auth import Actor
+from app.dates import today
 from app.db import SessionLocal
-from app.models import Affiliate, Base, Membership, Role, User
+from app.models import Affiliate, Base, Channel, Membership, Product, Role, User
+from app.submissions import NewSubmission, create_submission
 
 AFFILIATES = [
     ("LendFinder", "https://lendfinder.example"),
@@ -50,6 +56,27 @@ PICKER_DESCRIPTIONS: dict[tuple[str, Role, str | None], str] = {
 }
 
 
+# (email, role, affiliate or None, title, product, channel, launch in N days, copy)
+SUBMISSIONS: list[tuple[str, Role, str | None, str, Product, Channel, int, str]] = [
+    (
+        "priya.shah@clearpath.example", Role.MARKETER, None,
+        "Spring debt consolidation email", Product.PERSONAL_LOAN, Channel.EMAIL, 2,
+        "Consolidate your debt this spring. Rates as low as 5.99%. Act now!\n"
+        "All loans are subject to credit approval.",
+    ),
+    (
+        "sam@partners.example", Role.AFFILIATE, "LendFinder",
+        "LendFinder personal loan landing page", Product.PERSONAL_LOAN, Channel.LANDING_PAGE, 1,
+        "Guaranteed approval with no credit check! Borrow up to $40,000 and pay just $199/month.",
+    ),
+    (
+        "jordan.lee@clearpath.example", Role.MARKETER, None,
+        "Rewards card social post", Product.CREDIT_CARD, Channel.SOCIAL, 6,
+        "Earn 2% cash back on every purchase with the ClearPath Rewards Card. See rates and fees.",
+    ),
+]
+
+
 def picker_description(email: str, role: Role, affiliate_name: str | None) -> str:
     return PICKER_DESCRIPTIONS.get((email, role, affiliate_name), "")
 
@@ -76,13 +103,32 @@ def seed(session: Session) -> None:
 
     session.commit()
 
+    for email, role, affiliate, title, product, channel, days, copy in SUBMISSIONS:
+        membership = next(
+            m
+            for m in session.query(Membership).join(User).filter(User.email == email, Membership.role == role)
+            if (m.affiliate.name if m.affiliate else None) == affiliate
+        )
+        actor = Actor(
+            user_id=membership.user_id,
+            user_name=membership.user.name,
+            membership_id=membership.id,
+            role=membership.role,
+            affiliate_id=membership.affiliate_id,
+        )
+        create_submission(
+            session,
+            actor,
+            NewSubmission(title=title, product=product, channel=channel, launch_date=today() + timedelta(days=days), copy_text=copy),
+        )
+
 
 def main() -> None:
     with SessionLocal() as session:
         seed(session)
         people = session.query(User).count()
         memberships = session.query(Membership).count()
-    print(f"Seeded {len(AFFILIATES)} affiliates, {people} people, {memberships} memberships.")
+    print(f"Seeded {len(AFFILIATES)} affiliates, {people} people, {memberships} memberships, {len(SUBMISSIONS)} submissions.")
 
 
 if __name__ == "__main__":
