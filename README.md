@@ -29,7 +29,7 @@ cd backend
 cp .env.example .env            # local settings: development mode, demo sign-in on
 uv sync
 uv run alembic upgrade head     # create or update the tables
-uv run python -m app.seed       # sample people, affiliates and roles (safe to re-run; resets the data)
+uv run python -m app.seed       # sample people, roles and submissions (safe to re-run; resets the data)
 uv run uvicorn app.main:app --reload
 
 # 3. UI on http://localhost:5173 (forwards /api to the API)
@@ -71,6 +71,19 @@ Steps 1 and 2 and the demo reset exist only with `DEMO_MODE` on; without it they
 | `DEMO_MODE` | off | Turns on the open sign-in and "Reset demo". On for the public demo and locally (`.env.example`); off for a real deployment |
 | `JWT_SECRET` | a development-only value | **Required in production**: the app refuses to start with the default or with fewer than 32 characters. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `TOKEN_TTL_HOURS` | `8` | |
+
+## Submissions API
+| Endpoint | Who | What |
+|---|---|---|
+| `POST /api/submissions` | marketers, affiliates | Submit copy. Saves version 1, runs the pre-check and saves its flags, and logs the event, **in one transaction**. The partner comes from the role used, never from the request |
+| `GET /api/submissions` | everyone | What this role may see, soonest launch first, with open-flag counts and "overdue" |
+| `GET /api/submissions/{id}` | anyone who may see it | Current copy, its flags, versions, history, and **allowed actions with reasons** |
+
+- **Who sees what:** reviewers see everything; marketers see internal work; an affiliate sees only their partner's submissions. Anything else is a **404, the same as a missing id**, so ids can't be probed.
+- **Submitters see the pre-check flags right away**, so they can fix "5.99%" before a reviewer opens it. Affiliates don't see internal notes or why a reviewer dismissed a flag.
+- **Allowed actions come from the server** (`app/permissions.py`), e.g. `"approve": {"allowed": false, "reason": "2 flags still open."}` or `"You can't review your own work."`. The screens only display them; the endpoints that act enforce the same functions.
+- **Bad input is a 422** with a readable `detail`, a `code` (`title_blank`, `copy_blank`, `launch_date_past`, `invalid_input`) and, for field errors, the field name. The copy is stored exactly as written, because highlights point at character positions in it.
+- **Dates** ("today", "overdue") are in Pacific time, not the server's clock.
 
 ## Data model
 Seven tables: `affiliate`, `app_user`, `membership` (a person can hold several roles, e.g. marketer and reviewer, or affiliate at two partners), `submission`, `submission_version`, `flag` and `review_event` (the audit trail).
