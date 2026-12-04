@@ -4,7 +4,7 @@ in app/permissions.py."""
 from dataclasses import dataclass
 from datetime import date
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth import Actor
@@ -15,7 +15,6 @@ from app.models import (
     EventType,
     Flag,
     FlagSource,
-    FlagStatus,
     Product,
     ReviewEvent,
     Submission,
@@ -123,30 +122,6 @@ def get_visible_submission(session: Session, actor: Actor, submission_id: int) -
 
 def current_version(submission: Submission) -> SubmissionVersion:
     return next(v for v in submission.versions if v.version_no == submission.current_version_no)
-
-
-def list_visible_submissions(session: Session, actor: Actor) -> list[tuple[Submission, int, int]]:
-    """(submission, open flags, all flags) on the current version, soonest launch first."""
-    flag_counts = (
-        select(
-            SubmissionVersion.submission_id.label("submission_id"),
-            func.count(Flag.id).filter(Flag.status == FlagStatus.OPEN).label("open_flags"),
-            func.count(Flag.id).label("total_flags"),
-        )
-        .join(Submission, Submission.id == SubmissionVersion.submission_id)
-        .outerjoin(Flag, Flag.version_id == SubmissionVersion.id)
-        .where(SubmissionVersion.version_no == Submission.current_version_no)
-        .group_by(SubmissionVersion.submission_id)
-        .subquery()
-    )
-    rows = session.execute(
-        select(Submission, func.coalesce(flag_counts.c.open_flags, 0), func.coalesce(flag_counts.c.total_flags, 0))
-        .outerjoin(flag_counts, flag_counts.c.submission_id == Submission.id)
-        .where(visible_submissions(actor))
-        .options(selectinload(Submission.submitted_by), selectinload(Submission.affiliate))
-        .order_by(Submission.launch_date, Submission.id)
-    ).all()
-    return [(s, open_flags, total) for s, open_flags, total in rows]
 
 
 def history(session: Session, submission: Submission, *, include_internal: bool) -> list[ReviewEvent]:
