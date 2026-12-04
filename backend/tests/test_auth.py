@@ -11,7 +11,7 @@ from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
 from app.auth import ALGORITHM, Actor, create_token, get_actor, get_current_user, require_role
-from app.config import DEV_JWT_SECRET, Settings, get_settings
+from app.config import Settings, get_settings
 from app.db import get_session
 from app.errors import register_error_handlers
 from app.models import Membership, Role, User
@@ -75,7 +75,7 @@ def assert_error(response, status: int, code: str):
 
 def test_token_holds_only_the_person_and_times(seeded):
     m = membership(seeded, "Maya Chen", Role.REVIEWER)
-    claims = jwt.decode(token_for(m), DEV_JWT_SECRET, algorithms=[ALGORITHM])
+    claims = jwt.decode(token_for(m), get_settings().jwt_secret, algorithms=[ALGORITHM])
     assert set(claims) == {"sub", "iat", "exp"}
     assert claims["sub"] == str(m.user_id)
 
@@ -142,6 +142,30 @@ def test_someone_elses_role_is_403(api, seeded):
 def test_role_that_doesnt_exist_gets_the_same_403(api, seeded):
     maya = membership(seeded, "Maya Chen", Role.REVIEWER)
     assert_error(api.get("/actor", headers=headers(token_for(maya), 999)), 403, "role_not_yours")
+
+
+def test_a_removed_role_stops_working_on_the_next_request(api, seeded):
+    m = membership(seeded, "Maya Chen", Role.REVIEWER)
+    token, membership_id = token_for(m), m.id
+    assert api.get("/actor", headers=headers(token, membership_id)).status_code == 200
+
+    seeded.delete(m)
+    seeded.commit()
+
+    # Same token, same header: the role is checked against the database on every request.
+    assert_error(api.get("/actor", headers=headers(token, membership_id)), 403, "role_not_yours")
+
+
+def test_a_changed_role_takes_effect_on_the_next_request(api, seeded):
+    m = membership(seeded, "Priya Shah", Role.MARKETER)
+    token = token_for(m)
+    assert_error(api.get("/reviewers-only", headers=headers(token, m.id)), 403, "wrong_role")
+
+    m.role = Role.REVIEWER
+    seeded.commit()
+
+    assert api.get("/actor", headers=headers(token, m.id)).json()["role"] == "reviewer"
+    assert api.get("/reviewers-only", headers=headers(token, m.id)).status_code == 200
 
 
 def test_one_token_works_for_both_of_jordans_roles(api, seeded):
