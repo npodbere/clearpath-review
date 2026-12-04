@@ -2,10 +2,10 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
-import HomePage from '../pages/HomePage'
-import { sessionStore } from '../session/store'
-import { jordanMarketer, jordanReviewer, jsonResponse, maya, samLendFinder, sessionFor } from '../test/fixtures'
-import AppLayout from './AppLayout'
+import HomePage from '../../pages/HomePage'
+import { sessionStore } from '../../session/store'
+import { jordanMarketer, jordanReviewer, jsonResponse, maya, samLendFinder, sessionFor } from '../../tests/fixtures'
+import AppLayout from '../AppLayout'
 
 function renderApp() {
   return render(

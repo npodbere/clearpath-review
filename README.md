@@ -14,7 +14,7 @@ Assumptions (the brief allows reasonable ones):
 
 ## Stack
 - **Backend:** Python 3.12, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL
-- **Frontend:** React + TypeScript, built with Vite, with React Router and Radix primitives (unstyled, accessible menus and dialogs). Styling is **SCSS Modules** (styles scoped per component) on top of one set of design tokens (`src/styles/_tokens.scss`). No CSS framework: the look is a dense, neutral work tool, with color reserved for meaning (red for open issues, amber for overdue, green for approved).
+- **Frontend:** React + TypeScript, built with Vite, with React Router and Radix primitives (unstyled, accessible menus and dialogs). Styling is **SCSS Modules** (styles scoped per component) on top of one set of design tokens (`src/scss/_tokens.scss`). No CSS framework: the look is a dense, neutral work tool, with color reserved for meaning (red for open issues, amber for overdue, green for approved).
 - **Production:** one service on Railway: FastAPI serves the API under `/api` and the built React app for everything else, with Railway Postgres
 
 ## Run it locally
@@ -41,6 +41,8 @@ npm run dev
 Tests:
 - Backend: `cd backend && uv run pytest`. They use a separate `clearpath_test` database, created and migrated from scratch on each run, so they never touch the sample data.
 - Frontend: `cd frontend && npm test` (Vitest and React Testing Library; the API is stubbed, so no servers are needed).
+
+Frontend layout: all styles live in `frontend/src/scss/` (tokens, mixins and global styles at its root; module files in `scss/components/` and `scss/pages/`, mirroring the code). Tests sit next to the code they test, in a `tests/` folder (e.g. `components/tests/`); shared test setup is in `src/tests/`.
 
 ## Who is asking (sign-in)
 There's no login screen in this demo: you pick a person, but the API checks every request as if login were real.

@@ -1,6 +1,6 @@
 import type { Membership } from '../api/types'
 import { useSession } from '../session/useSession'
-import styles from './HomePage.module.scss'
+import styles from '../scss/pages/HomePage.module.scss'
 
 function placeholder(m: Membership): { title: string; body: string } {
   switch (m.role) {

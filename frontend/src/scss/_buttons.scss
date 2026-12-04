@@ -1,4 +1,4 @@
-// Button styles shared by modules: `@use '../styles/buttons';` then `@include buttons.secondary;`.
+// Button styles shared by modules. From scss/components or scss/pages: `@use '../buttons';` then `@include buttons.secondary;`.
 
 @mixin base {
   display: inline-flex;

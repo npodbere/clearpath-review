@@ -5,7 +5,7 @@ import type { MeResponse } from '../api/types'
 import { sessionStore } from '../session/store'
 import { useSession } from '../session/useSession'
 import AppHeader from './AppHeader'
-import styles from './AppLayout.module.scss'
+import styles from '../scss/components/AppLayout.module.scss'
 
 /** Pages for signed-in people. Without a session, back to the picker. */
 export default function AppLayout() {

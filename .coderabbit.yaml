@@ -50,7 +50,8 @@ reviews:
         - No `any` types; keep API types in one place.
     - path: "frontend/src/**/*.scss"
       instructions: |
-        Styling is SCSS Modules on top of design tokens in src/styles/_tokens.scss.
+        Styling is SCSS Modules on top of design tokens in src/scss/_tokens.scss. All styles live
+        under src/scss/; module files mirror the code folders (scss/components, scss/pages).
         Flag hard-coded colors, spacing or font sizes that should use a token, and global selectors
         inside module files.
 
