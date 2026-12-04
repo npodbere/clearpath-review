@@ -225,7 +225,8 @@ class SubmissionVersion(Base):
     __table_args__ = (
         UniqueConstraint("submission_id", "version_no", name="uq_submission_version_number"),
         CheckConstraint("version_no >= 1", name="version_no_positive"),
-        CheckConstraint("length(btrim(copy_text)) > 0", name="copy_not_blank"),
+        # [^[:space:]] = at least one character that isn't whitespace (spaces, tabs, newlines...).
+        CheckConstraint("copy_text ~ '[^[:space:]]'", name="copy_not_blank"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -259,7 +260,7 @@ class Flag(Base):
         ),
         # Dismissing needs a reason; an open flag has no decision.
         CheckConstraint(
-            "status <> 'dismissed' OR length(btrim(coalesce(decision_reason, ''))) > 0",
+            "status <> 'dismissed' OR coalesce(decision_reason, '') ~ '[^[:space:]]'",
             name="dismissed_has_reason",
         ),
         CheckConstraint(
@@ -279,7 +280,8 @@ class Flag(Base):
     title: Mapped[str] = mapped_column(String(200))
     explanation: Mapped[str] = mapped_column(Text)
     suggested_fix: Mapped[str] = mapped_column(Text)
-    # Character positions in the version's copy_text; NULL for a whole-copy flag.
+    # Character positions in the version's copy_text; NULL for a whole-copy flag. A database trigger
+    # (see the migration) checks the range is inside the copy and that matched_text is that slice.
     start_pos: Mapped[int | None] = mapped_column(Integer)
     end_pos: Mapped[int | None] = mapped_column(Integer)
     matched_text: Mapped[str | None] = mapped_column(Text)

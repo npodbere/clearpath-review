@@ -76,7 +76,7 @@ def upgrade() -> None:
     sa.Column('copy_text', sa.Text(), nullable=False),
     sa.Column('created_by_id', sa.Integer(), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-    sa.CheckConstraint('length(btrim(copy_text)) > 0', name=op.f('ck_submission_version_copy_not_blank')),
+    sa.CheckConstraint("copy_text ~ '[^[:space:]]'", name=op.f('ck_submission_version_copy_not_blank')),
     sa.CheckConstraint('version_no >= 1', name=op.f('ck_submission_version_version_no_positive')),
     sa.ForeignKeyConstraint(['created_by_id'], ['app_user.id'], name=op.f('fk_submission_version_created_by_id_app_user')),
     sa.ForeignKeyConstraint(['submission_id'], ['submission.id'], name=op.f('fk_submission_version_submission_id_submission'), ondelete='CASCADE'),
@@ -104,7 +104,7 @@ def upgrade() -> None:
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.CheckConstraint("(status = 'open') = (decided_by_id IS NULL AND decided_at IS NULL)", name=op.f('ck_flag_decision_matches_status')),
     sa.CheckConstraint("source <> 'rule' OR rule_code IS NOT NULL", name=op.f('ck_flag_rule_flag_has_code')),
-    sa.CheckConstraint("status <> 'dismissed' OR length(btrim(coalesce(decision_reason, ''))) > 0", name=op.f('ck_flag_dismissed_has_reason')),
+    sa.CheckConstraint("status <> 'dismissed' OR coalesce(decision_reason, '') ~ '[^[:space:]]'", name=op.f('ck_flag_dismissed_has_reason')),
     sa.CheckConstraint('(start_pos IS NULL AND end_pos IS NULL) OR (start_pos IS NOT NULL AND end_pos IS NOT NULL AND start_pos >= 0 AND end_pos > start_pos)', name=op.f('ck_flag_valid_span')),
     sa.CheckConstraint('(start_pos IS NULL) = (matched_text IS NULL)', name=op.f('ck_flag_span_has_matched_text')),
     sa.ForeignKeyConstraint(['carried_from_flag_id'], ['flag.id'], name=op.f('fk_flag_carried_from_flag_id_flag')),
@@ -157,11 +157,47 @@ def upgrade() -> None:
         BEFORE UPDATE OR DELETE ON review_event
         FOR EACH ROW EXECUTE FUNCTION forbid_change('the audit trail is append-only');
     """)
+    # A flag's highlight must point inside its version's copy, and matched_text must be exactly
+    # that slice. Positions count characters from 0 (like Python), so the slice is
+    # substr(copy, start + 1, end - start). Malformed ranges are left to the valid_span CHECK.
+    op.execute("""
+        CREATE FUNCTION check_flag_highlight() RETURNS trigger LANGUAGE plpgsql AS $$
+        DECLARE
+            copy text;
+        BEGIN
+            IF NEW.start_pos IS NULL OR NEW.end_pos IS NULL
+               OR NEW.start_pos < 0 OR NEW.end_pos <= NEW.start_pos THEN
+                RETURN NEW;
+            END IF;
+            SELECT copy_text INTO copy FROM submission_version WHERE id = NEW.version_id;
+            IF copy IS NULL THEN
+                RETURN NEW;  -- unknown version: the foreign key reports it
+            END IF;
+            IF NEW.end_pos > char_length(copy) THEN
+                RAISE EXCEPTION 'flag highlight %-% is outside the copy (% characters)',
+                    NEW.start_pos, NEW.end_pos, char_length(copy)
+                    USING ERRCODE = 'check_violation';
+            END IF;
+            IF substr(copy, NEW.start_pos + 1, NEW.end_pos - NEW.start_pos) IS DISTINCT FROM NEW.matched_text THEN
+                RAISE EXCEPTION 'flag matched_text doesn''t match the copy at %-%', NEW.start_pos, NEW.end_pos
+                    USING ERRCODE = 'check_violation';
+            END IF;
+            RETURN NEW;
+        END;
+        $$;
+    """)
+    op.execute("""
+        CREATE TRIGGER flag_highlight_matches_copy
+        BEFORE INSERT OR UPDATE OF version_id, start_pos, end_pos, matched_text ON flag
+        FOR EACH ROW EXECUTE FUNCTION check_flag_highlight();
+    """)
 
 
 
 def downgrade() -> None:
     """Downgrade schema."""
+    op.execute("DROP TRIGGER IF EXISTS flag_highlight_matches_copy ON flag")
+    op.execute("DROP FUNCTION IF EXISTS check_flag_highlight()")
     op.execute("DROP TRIGGER IF EXISTS review_event_append_only ON review_event")
     op.execute("DROP TRIGGER IF EXISTS submission_version_immutable ON submission_version")
     op.execute("DROP FUNCTION IF EXISTS forbid_change()")
