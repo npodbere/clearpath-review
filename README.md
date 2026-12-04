@@ -94,7 +94,7 @@ Rules that must never break are enforced by the database itself, not only by app
 - **versions are never edited** (flags point at character positions in a fixed text) and **the audit trail is append-only**: both are enforced by database triggers
 
 ## Pre-check rules
-The rule engine (`backend/app/rules/`) checks copy against ClearPath's rules and returns findings on the exact words, each with an explanation and a suggested fix. It doesn't save anything yet: running it on every submission and storing the findings as flags comes with the submissions API. A person will still decide every flag. These are **illustrative examples, not legal advice**: in real life compliance owns the list.
+Before a reviewer opens a piece, the server checks its copy against ClearPath's rules (`backend/app/rules/`). Each finding is saved as a flag on the exact words, with an explanation and a suggested fix, in the same transaction as the submission. A person still decides every flag. These are **illustrative examples, not legal advice**: in real life compliance owns the list.
 
 | Rule | Catches | Applies to |
 |---|---|---|
