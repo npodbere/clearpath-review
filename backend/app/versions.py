@@ -136,12 +136,17 @@ def _decisions_to_carry(decided_flags: list[Flag], old_copy: str, new_copy: str)
     So a decision follows its own occurrence (deleting the first "5.99%" never hands its decision
     to the second), and words that changed, even partly, get a fresh flag. Whole-copy flags have
     no position and carry over by rule. Returns {(rule_code, new_start, new_end): old flag}."""
-    blocks = SequenceMatcher(None, old_copy, new_copy, autojunk=False).get_matching_blocks()
     carried: dict[tuple, Flag] = {}
+    positioned = []
     for old in decided_flags:
         if old.start_pos is None:
             carried[(old.rule_code, None, None)] = old
-            continue
+        else:
+            positioned.append(old)
+    if not positioned:
+        return carried  # nothing to align: skip comparing the two copies
+    blocks = SequenceMatcher(None, old_copy, new_copy, autojunk=False).get_matching_blocks()
+    for old in positioned:
         for a, b, size in blocks:
             if a <= old.start_pos and old.end_pos <= a + size:
                 shift = b - a
