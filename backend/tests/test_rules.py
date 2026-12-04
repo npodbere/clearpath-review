@@ -128,6 +128,9 @@ def test_payment_trigger(copy, product, expected):
         ("Act now, offer ends 13/45.", ["Act now"]),
         ("Act now, offer ends 2/30/2027.", ["Act now"]),
         ("Act now, offer ends 45th of March.", ["Act now"]),
+        ("Act now and save 1/2 off.", ["Act now"]),  # a fraction in a discount isn't a date
+        ("Hurry, 1/2 price today.", ["Hurry"]),
+        ("Act now, offer ends 12/31/2026.", []),
         ("Act now. Offer ends Dec 31.", ["Act now"]),  # the date must be in the same sentence
         ("Act now, the offer ends in May.", ["Act now"]),  # a month alone isn't an end date
     ],
