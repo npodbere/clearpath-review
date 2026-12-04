@@ -30,7 +30,9 @@ from app.permissions import update_check
 from app.rules import run_rules
 from app.submissions import lock_visible_submission
 
-# A reviewer has "looked at" a version when they decided anything on it.
+# A reviewer has "reviewed" a version when they did anything on it as a reviewer: decided a flag
+# or the submission, reopened a flag, or left an internal note. Any of these shows they looked at
+# that version's copy, which is what "updated since you reviewed" compares against.
 REVIEW_EVENTS = (
     EventType.FLAG_ACCEPTED,
     EventType.FLAG_DISMISSED,
@@ -163,7 +165,7 @@ class Baseline:
 
 def baseline_for(session: Session, actor: Actor, submission: Submission) -> Baseline | None:
     """The version to compare the current one with, when it's older than the current one:
-    - a reviewer: the last version they decided anything on;
+    - a reviewer: the last version they acted on (REVIEW_EVENTS);
     - the submitter's side: the version the last review decision was made on.
     None when there's nothing to compare (first look, or already on the current version)."""
     if actor.role is Role.REVIEWER:
@@ -182,8 +184,8 @@ def baseline_for(session: Session, actor: Actor, submission: Submission) -> Base
 
 
 def updated_since_reviewed(actor: Actor) -> ColumnElement[bool]:
-    """True for submissions with a newer version than the last one this reviewer decided anything
-    on. False for submissions they never reviewed, and for every non-reviewer. One expression, so
+    """True for submissions with a newer version than the last one this reviewer acted on
+    (REVIEW_EVENTS: a decision, a reopened flag or an internal note). False for submissions they never reviewed, and for every non-reviewer. One expression, so
     the queue's marker, its filter and the counts can't disagree."""
     if actor.role is not Role.REVIEWER:
         return false()

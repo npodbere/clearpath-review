@@ -26,6 +26,7 @@ class PartnerCountOut(BaseModel):
 
 class RecurringIssuesOut(BaseModel):
     days: int
+    # Every confirmed issue in the period, internal submissions and rules outside the top 5 included.
     total: int
     by_rule: list[RuleCountOut]
     by_partner: list[PartnerCountOut]

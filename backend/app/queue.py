@@ -44,7 +44,7 @@ class Filters:
     channel: Channel | None = None
     affiliate_id: int | None = None
     mine: bool = False
-    updated: bool = False  # reviewers: changed since you last decided anything on it
+    updated: bool = False  # reviewers: a newer version than the last one you acted on (versions.REVIEW_EVENTS)
 
 
 @dataclass(frozen=True)
