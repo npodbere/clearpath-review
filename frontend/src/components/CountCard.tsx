@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError } from '../api/client'
 import { countSubmissions } from '../api/submissions'
-import type { Role, TabCounts } from '../api/types'
+import type { Role, Tab, TabCounts } from '../api/types'
 import { apiFilters, parseFilters } from '../review/filters'
 import styles from '../scss/components/HomeCard.module.scss'
 
@@ -12,8 +12,9 @@ export type CountCardSpec = {
   params: Record<string, string>
   /** The number, from the tab counts for those filters. */
   value: (counts: TabCounts) => number
-  /** A line under the number, e.g. "1 needs your changes, 1 in review". */
-  breakdown?: (counts: TabCounts) => string | null
+  /** For a number that spans two tabs (e.g. overdue: to review and waiting on changes): one
+   * link per tab, each opening exactly its part, since one queue list shows one tab. */
+  parts?: { tab: Tab; label: (n: number) => string }[]
   /** Highlight it while it's above zero (something is late or waiting on you). */
   warning?: boolean
 }
@@ -44,7 +45,6 @@ export default function CountCard({ spec, role }: { spec: CountCardSpec; role: R
 
   const counts = current && 'value' in current ? current.value : null
   const count = counts ? spec.value(counts) : null
-  const breakdown = counts && spec.breakdown ? spec.breakdown(counts) : null
   const warn = spec.warning && count !== null && count > 0
   const to = `/submissions?${search}`
 
@@ -68,13 +68,32 @@ export default function CountCard({ spec, role }: { spec: CountCardSpec; role: R
           <span className={styles.muted}>Nothing here</span>
         </p>
       )}
-      {count !== null && count > 0 && (
+      {count !== null && count > 0 && !spec.parts && (
+        <Link to={to} className={styles.link} aria-label={`${spec.title}: ${count}`}>
+          <span className={styles.number}>{count}</span>
+          <span className={styles.open}>Open the list →</span>
+        </Link>
+      )}
+      {counts && count !== null && count > 0 && spec.parts && (
         <>
-          <Link to={to} className={styles.link} aria-label={`${spec.title}: ${count}`}>
-            <span className={styles.number}>{count}</span>
-            <span className={styles.open}>Open the list →</span>
-          </Link>
-          {breakdown && <p className={styles.breakdown}>{breakdown}</p>}
+          <span className={styles.number}>{count}</span>
+          <ul className={styles.parts}>
+            {spec.parts.map(({ tab, label }) => {
+              const n = counts[tab]
+              const text = label(n)
+              return (
+                <li key={tab}>
+                  {n > 0 ? (
+                    <Link to={`/submissions?${new URLSearchParams({ ...spec.params, tab }).toString()}`} aria-label={`${spec.title}: ${text}`}>
+                      {text} →
+                    </Link>
+                  ) : (
+                    <span className={styles.muted}>{text}</span>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
         </>
       )}
     </section>

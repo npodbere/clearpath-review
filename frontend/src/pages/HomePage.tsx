@@ -6,6 +6,15 @@ import { useSession } from '../session/useSession'
 import styles from '../scss/pages/HomePage.module.scss'
 
 const inProgress = (c: TabCounts) => c.needs_review + c.waiting
+// Due-date cards count both tabs; each part links to its own tab, so every link's list matches.
+const REVIEWER_PARTS: CountCardSpec['parts'] = [
+  { tab: 'needs_review', label: (n) => `${n} to review` },
+  { tab: 'waiting', label: (n) => `${n} waiting on changes` },
+]
+const SUBMITTER_PARTS: CountCardSpec['parts'] = [
+  { tab: 'waiting', label: (n) => `${n} need${n === 1 ? 's' : ''} your changes` },
+  { tab: 'needs_review', label: (n) => `${n} in review` },
+]
 
 /** Reviewers: what's late or about to launch, what changed since they looked, what's waiting. */
 const REVIEWER_CARDS: CountCardSpec[] = [
@@ -13,14 +22,14 @@ const REVIEWER_CARDS: CountCardSpec[] = [
     title: 'Overdue',
     params: { due: 'overdue' },
     value: inProgress,
-    breakdown: (c) => `${c.needs_review} to review, ${c.waiting} waiting on changes`,
+    parts: REVIEWER_PARTS,
     warning: true,
   },
   {
     title: 'Launching in 3 days, not approved',
     params: { due: 'next_3_days' },
     value: inProgress,
-    breakdown: (c) => `${c.needs_review} to review, ${c.waiting} waiting on changes`,
+    parts: REVIEWER_PARTS,
     warning: true,
   },
   { title: 'Updated since you reviewed', params: { tab: 'needs_review', updated: '1' }, value: (c) => c.needs_review },
@@ -35,7 +44,7 @@ const SUBMITTER_CARDS: CountCardSpec[] = [
     title: 'Launching in 3 days, not approved',
     params: { due: 'next_3_days' },
     value: inProgress,
-    breakdown: (c) => `${c.waiting} need${c.waiting === 1 ? 's' : ''} your changes, ${c.needs_review} in review`,
+    parts: SUBMITTER_PARTS,
     warning: true,
   },
 ]
