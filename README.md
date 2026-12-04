@@ -14,8 +14,14 @@ A review workbench for ClearPath Financial's compliance marketing team, replacin
 The demo has 13 sample submissions with real history ([Sample data](#sample-data)).
 
 1. **Pick Maya Chen (Compliance reviewer).** Home shows what needs her now: 2 overdue, 4 launching in 3 days and not approved, 1 updated since she reviewed, and the **recurring issues** compliance keeps confirming, by rule and by partner.
+
+   ![Maya's home: 2 overdue, 4 launching in 3 days, 1 updated since she reviewed, 6 to review, and recurring issues by rule and by partner](docs/screenshots/home-reviewer.png)
 2. **Open "Updated since you reviewed".** Taylor's comparison page came back as v2. "What changed" shows only the edits; Maya's earlier decision on the unchanged "Limited time offer" was **carried over**, so Approve is already enabled. Approve it.
+
+   ![Taylor's comparison page at v2: what changed since Maya's review, and her "not an issue" decision on "Limited time" carried over, so Approve is enabled](docs/screenshots/what-changed.png)
 3. **Open "LendFinder personal loan landing page"** from the queue. Each flagged phrase is highlighted and numbered next to its flag, with the rule, the reason and a suggested fix. Mark one **Confirm issue** and another **Not an issue…** (a reason is required). Approve stays disabled and says why ("3 flags still open."). Request changes with a note.
+
+   ![The LendFinder landing page: three flagged phrases highlighted and numbered, next to flags with the rule, the reason and a suggested fix](docs/screenshots/review-flags.png)
 4. **Switch person to Sam Ortiz (LendFinder).** Sam sees the request, the confirmed issues and the note, but not the internal reasons. Use **"View as"** to switch to RateScout: same person, a different partner's work only.
 5. **Pick Jordan Lee (Compliance reviewer)** and open "Rewards card social post": Jordan wrote it, so every review action is disabled with "You can't review your own work."
 
