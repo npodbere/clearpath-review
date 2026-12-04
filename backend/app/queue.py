@@ -5,13 +5,14 @@ import enum
 from dataclasses import dataclass
 from datetime import timedelta
 
-from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select
+from sqlalchemy import ColumnElement, and_, case, exists, false, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth import Actor
 from app.dates import today
-from app.models import Channel, Flag, FlagStatus, Product, Submission, SubmissionStatus, SubmissionVersion
+from app.models import Channel, Flag, FlagStatus, Product, Role, Submission, SubmissionStatus, SubmissionVersion
 from app.permissions import visible_submissions
+from app.versions import last_reviewed_version_subquery
 
 
 class Tab(enum.StrEnum):
@@ -52,6 +53,7 @@ class Row:
     accepted_flags: int
     total_flags: int
     yours: bool
+    updated_since_you_reviewed: bool
 
 
 def _authored_by(user_id: int) -> ColumnElement[bool]:
@@ -103,6 +105,8 @@ def list_rows(session: Session, actor: Actor, f: Filters) -> list[Row]:
         .subquery()
     )
     order = (Submission.updated_at.desc(), Submission.id.desc()) if f.tab is Tab.DONE else (Submission.launch_date, Submission.id)
+    reviewed = last_reviewed_version_subquery(actor)
+    updated_since = (reviewed.c.version_no < Submission.current_version_no) if actor.role is Role.REVIEWER else false()
     rows = session.execute(
         select(
             Submission,
@@ -110,13 +114,15 @@ def list_rows(session: Session, actor: Actor, f: Filters) -> list[Row]:
             func.coalesce(counts.c.accepted_flags, 0),
             func.coalesce(counts.c.total_flags, 0),
             _authored_by(actor.user_id),
+            func.coalesce(updated_since, False),
         )
         .outerjoin(counts, counts.c.submission_id == Submission.id)
+        .outerjoin(reviewed, reviewed.c.submission_id == Submission.id)
         .where(*filter_clauses(actor, f))
         .options(selectinload(Submission.submitted_by), selectinload(Submission.affiliate))
         .order_by(*order)
     ).all()
-    return [Row(s, open_, accepted, total, bool(yours)) for s, open_, accepted, total, yours in rows]
+    return [Row(s, open_, accepted, total, bool(yours), bool(updated)) for s, open_, accepted, total, yours, updated in rows]
 
 
 def tab_counts(session: Session, actor: Actor, f: Filters) -> dict[Tab, int]:
