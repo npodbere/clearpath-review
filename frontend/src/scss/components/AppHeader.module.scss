@@ -10,8 +10,38 @@
   background: var(--color-surface);
 }
 
+.start {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
 .brand {
   font-weight: 600;
+}
+
+.nav {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.navLink {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius);
+  color: var(--color-text-muted);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--color-text);
+    background: var(--color-surface-muted);
+  }
+}
+
+// aria-current="page" is set by NavLink; this is only how it looks.
+.active {
+  color: var(--color-text);
+  font-weight: 600;
+  background: var(--color-surface-muted);
 }
 
 .actions {
