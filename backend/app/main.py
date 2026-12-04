@@ -6,10 +6,15 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.config import get_settings
+from app.config import check_production_settings, get_settings
 from app.db import get_session
+from app.errors import register_error_handlers
+
+# Refuse to start with insecure production settings (e.g. the development JWT secret).
+check_production_settings(get_settings())
 
 app = FastAPI(title="ClearPath Review API", version="0.1.0")
+register_error_handlers(app)
 
 
 @app.get("/api/health")
