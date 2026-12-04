@@ -24,7 +24,7 @@ from app.models import (
     SubmissionStatus,
     Visibility,
 )
-from app.permissions import allowed_actions, count_open, sees_internal
+from app.permissions import allowed_actions, sees_internal
 from app.submissions import (
     MAX_COPY,
     MAX_TITLE,
@@ -182,11 +182,11 @@ def _event_out(e: ReviewEvent) -> EventOut:
     )
 
 
-def _detail(session: Session, actor: Actor, s: Submission) -> SubmissionDetail:
+def build_detail(session: Session, actor: Actor, s: Submission) -> SubmissionDetail:
     internal = sees_internal(actor)
     version = current_version(s)
     flags = sorted(version.flags, key=lambda f: (f.start_pos is not None, f.start_pos or 0, f.id))
-    actions = allowed_actions(actor, s, count_open(flags))
+    actions = allowed_actions(actor, s, flags)
     return SubmissionDetail(
         id=s.id,
         title=s.title,
@@ -247,9 +247,9 @@ def create(
 ) -> SubmissionDetail:
     """Submit marketing copy: saves version 1 and its pre-check flags in one transaction."""
     created = create_submission(session, actor, NewSubmission(**body.model_dump()))
-    return _detail(session, actor, get_visible_submission(session, actor, created.id))
+    return build_detail(session, actor, get_visible_submission(session, actor, created.id))
 
 
 @router.get("/{submission_id}", response_model=SubmissionDetail)
 def detail(submission_id: int, actor: Actor = Depends(get_actor), session: Session = Depends(get_session)) -> SubmissionDetail:
-    return _detail(session, actor, get_visible_submission(session, actor, submission_id))
+    return build_detail(session, actor, get_visible_submission(session, actor, submission_id))
