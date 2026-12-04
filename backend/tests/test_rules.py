@@ -101,6 +101,7 @@ def test_rate_needs_apr(copy, product, expected):
         ("$0 down.", LOAN, ["$0 down"]),
         ("$199/month for 36 months at 9.99% APR.", LOAN, []),
         ("Just $199/month at 9.99% APR.", LOAN, []),  # the APR alone clears it
+        ("Rates from 9.99% APR. Pay $199/month.", LOAN, ["$199/month"]),  # "APR." ends the sentence
         ("Just $199/month.", CARD, []),  # this rule is for personal loans
     ],
 )
@@ -120,6 +121,13 @@ def test_payment_trigger(copy, product, expected):
         ("Limited time, through 31st December.", []),
         ("Limited time: offer ends Dec. 1st.", []),  # "Dec." doesn't end the sentence
         ("Act now, offer ends Sept. 30.", []),
+        ("Act now, offer ends Dec 31.", []),
+        ("Act now, offer ends Feb 29.", []),  # possible in a leap year
+        ("Act now, offer ends Dec 45.", ["Act now"]),  # impossible dates don't count
+        ("Act now, offer ends Feb 30.", ["Act now"]),
+        ("Act now, offer ends 13/45.", ["Act now"]),
+        ("Act now, offer ends 2/30/2027.", ["Act now"]),
+        ("Act now, offer ends 45th of March.", ["Act now"]),
         ("Act now. Offer ends Dec 31.", ["Act now"]),  # the date must be in the same sentence
         ("Act now, the offer ends in May.", ["Act now"]),  # a month alone isn't an end date
     ],
