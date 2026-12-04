@@ -27,6 +27,8 @@ export default function QueuePage() {
   const [rows, setRows] = useState<Loaded<SubmissionSummary[]> | null>(null)
   const [reloads, setReloads] = useState(0)
   const [partners, setPartners] = useState<Ref[]>([])
+  const [partnersFailed, setPartnersFailed] = useState(false)
+  const [partnerReloads, setPartnerReloads] = useState(0)
   const tabRefs = useRef(new Map<Tab, HTMLButtonElement>())
 
   const membership = session!.actingAs
@@ -83,17 +85,22 @@ export default function QueuePage() {
     if (!isReviewer) return
     const controller = new AbortController()
     listAffiliates(controller.signal)
-      .then(setPartners)
+      .then((list) => {
+        setPartners(list)
+        setPartnersFailed(false)
+      })
       .catch(() => {
-        // The filter just offers fewer options; the list itself still works.
+        // The list itself still works; the filter says it couldn't load its options.
+        if (!controller.signal.aborted) setPartnersFailed(true)
       })
     return () => controller.abort()
-  }, [isReviewer])
+  }, [isReviewer, partnerReloads])
 
   /** Tabs: arrow keys, Home and End move between them (and show that tab). */
   function onTabKey(e: KeyboardEvent<HTMLButtonElement>, index: number) {
     const last = tabs.length - 1
-    const next = { ArrowRight: index === last ? 0 : index + 1, ArrowLeft: index === 0 ? last : index - 1, Home: 0, End: last }[e.key]
+    const moves: Record<string, number> = { ArrowRight: index === last ? 0 : index + 1, ArrowLeft: index === 0 ? last : index - 1, Home: 0, End: last }
+    const next: number | undefined = moves[e.key]
     if (next === undefined) return
     e.preventDefault()
     const target = tabs[next].tab
@@ -110,7 +117,8 @@ export default function QueuePage() {
 
   const current = rows?.key === rowsKey ? rows : null
   const list = current && 'value' in current ? current.value : null
-  const filtered = Boolean(url.due || url.product || url.channel || url.affiliate_id)
+  // Only filters that are actually sent (the partner filter is for reviewers).
+  const filtered = Boolean(url.due || url.product || url.channel || affiliateId)
 
   return (
     <section>
@@ -199,8 +207,20 @@ export default function QueuePage() {
                   {p.name}
                 </option>
               ))}
+              {/* Keep a selected partner visible even before (or without) the list of names. */}
+              {url.affiliate_id && !partners.some((p) => p.id === url.affiliate_id) && (
+                <option value={url.affiliate_id}>Partner #{url.affiliate_id}</option>
+              )}
             </select>
           </label>
+        )}
+        {isReviewer && partnersFailed && (
+          <span className={styles.inlineError} role="alert">
+            Couldn't load partners.{' '}
+            <button type="button" className={styles.link} onClick={() => setPartnerReloads((n) => n + 1)}>
+              Try again
+            </button>
+          </span>
         )}
         {membership.role === 'marketer' && (
           <label className={styles.check}>

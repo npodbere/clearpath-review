@@ -156,6 +156,35 @@ describe('QueuePage', () => {
     expect(screen.getByRole('option', { name: 'LendFinder' })).toBeInTheDocument()
   })
 
+  it('keeps the selected partner and offers a retry when partners cannot load', async () => {
+    let partnerFailures = 1
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url === '/api/affiliates') {
+          return partnerFailures-- > 0 ? Promise.reject(new TypeError('offline')) : Promise.resolve(jsonResponse(PARTNERS))
+        }
+        if (url.startsWith('/api/submissions/counts')) return Promise.resolve(jsonResponse({ needs_review: 0, waiting: 0, done: 0 }))
+        return Promise.resolve(jsonResponse([]))
+      }),
+    )
+    renderQueue(maya, '/submissions?affiliate_id=2')
+
+    expect(await screen.findByText(/Couldn't load partners/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Partner')).toHaveValue('2')
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('option', { name: 'RateScout' })).toBeInTheDocument()
+    expect(screen.queryByText(/Couldn't load partners/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Partner')).toHaveValue('2')
+  })
+
+  it("ignores a partner filter in the link for roles that can't use it", async () => {
+    stubApi([])
+    renderQueue(samLendFinder, '/submissions?affiliate_id=2')
+    expect(await screen.findByText('Nothing here right now.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument()
+  })
+
   it('moves between status tabs with the arrow keys', async () => {
     stubApi()
     renderQueue(maya)

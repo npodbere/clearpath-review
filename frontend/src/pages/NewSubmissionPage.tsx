@@ -120,6 +120,7 @@ export default function NewSubmissionPage() {
           value={form.title}
           maxLength={200}
           required
+          disabled={saving}
           onChange={(e) => update('title', e.target.value)}
           aria-invalid={Boolean(errors.title)}
           aria-describedby={describedBy('title', ids.title)}
@@ -133,6 +134,7 @@ export default function NewSubmissionPage() {
               id={ids.product}
               value={form.product}
               required
+              disabled={saving}
               onChange={(e) => update('product', e.target.value as Product)}
               aria-invalid={Boolean(errors.product)}
               aria-describedby={describedBy('product', ids.product)}
@@ -152,6 +154,7 @@ export default function NewSubmissionPage() {
               id={ids.channel}
               value={form.channel}
               required
+              disabled={saving}
               onChange={(e) => update('channel', e.target.value as Channel)}
               aria-invalid={Boolean(errors.channel)}
               aria-describedby={describedBy('channel', ids.channel)}
@@ -173,6 +176,7 @@ export default function NewSubmissionPage() {
               min={todayLocal()}
               value={form.launch_date}
               required
+              disabled={saving}
               onChange={(e) => update('launch_date', e.target.value)}
               aria-invalid={Boolean(errors.launch_date)}
               aria-describedby={describedBy('launch_date', ids.launch)}
@@ -186,6 +190,7 @@ export default function NewSubmissionPage() {
           id={ids.copy}
           rows={10}
           required
+          disabled={saving}
           value={form.copy_text}
           onChange={(e) => update('copy_text', e.target.value)}
           aria-invalid={Boolean(errors.copy_text)}
