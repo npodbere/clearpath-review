@@ -1,16 +1,100 @@
 # ClearPath Review
 
-A review workbench for ClearPath Financial's compliance marketing team. It replaces the Excel and email process that's slowing launches: every submission arrives complete, is pre-checked against ClearPath's rules before a reviewer opens it, and resubmissions show only what changed.
+A review workbench for ClearPath Financial's compliance marketing team, replacing the Excel and email process that's slowing launches.
 
-> Work in progress: built in checkpoints, one pull request each. This README grows with them.
+**Live demo: https://app-production-b8230f7c.up.railway.app** · pick a person to start · "Reset demo" (top right) restores the sample data.
 
-## The problem, as I understood it
-ClearPath sells personal loans, credit cards and mortgage prequalification online, through its own marketing and affiliate partners. Compliance reviews that marketing in Excel and email, and it has become the bottleneck for growth. The goal is **throughput**: more reviews finished, in fewer rounds, by the same team.
+## Summary
+- **What:** one place where marketing is submitted, pre-checked, reviewed, fixed and approved, with the full history.
+- **Who:** compliance reviewers, internal marketers and affiliate partners. Each sees only what their role should, and nobody reviews their own work.
+- **Why it raises throughput:** every submission arrives complete; ClearPath's rules flag likely problems on the exact words before a reviewer opens it; and a resubmission shows only what changed, with earlier decisions carried over.
+- **Built:** FastAPI and Postgres, React and TypeScript, deployed on Railway. 350 backend tests against a real database, 111 frontend tests, and an end-to-end check against the live site.
 
-Assumptions (the brief allows reasonable ones):
-- Reviewers, internal marketers and affiliate partners all use the product. Affiliates are a large share of the volume.
-- Most compliance issues in this kind of marketing repeat (rates without APR, guarantees of approval, "pre-approved" claims, missing disclosures), so many can be caught automatically and shown to a human reviewer.
-- A person always makes the decision. The product speeds reviewers up; it never approves anything by itself.
+## Try it in 2 minutes
+The demo has 13 sample submissions with real history ([Sample data](#sample-data)).
+
+1. **Pick Maya Chen (Compliance reviewer).** Home shows what needs her now: 2 overdue, 4 launching in 3 days and not approved, 1 updated since she reviewed, and the **recurring issues** compliance keeps confirming, by rule and by partner.
+2. **Open "Updated since you reviewed".** Taylor's comparison page came back as v2. "What changed" shows only the edits; Maya's earlier decision on the unchanged "Limited time offer" was **carried over**, so Approve is already enabled. Approve it.
+3. **Open "LendFinder personal loan landing page"** from the queue. Each flagged phrase is highlighted and numbered next to its flag, with the rule, the reason and a suggested fix. Mark one **Confirm issue** and another **Not an issue…** (a reason is required). Approve stays disabled and says why ("3 flags still open."). Request changes with a note.
+4. **Switch person to Sam Ortiz (LendFinder).** Sam sees the request, the confirmed issues and the note, but not the internal reasons. Use **"View as"** to switch to RateScout: same person, a different partner's work only.
+5. **Pick Jordan Lee (Compliance reviewer)** and open "Rewards card social post": Jordan wrote it, so every review action is disabled with "You can't review your own work."
+
+## The problem and why this product
+ClearPath sells personal loans, credit cards and mortgage prequalification online, through its own marketing and affiliate partners. Compliance reviews all of it in Excel and email, and that has become the bottleneck for growth. The goal is **throughput**: more reviews finished, in fewer rounds, by the same team.
+
+**Throughput = reviewer hours ÷ (time per review × rounds per piece)**, plus the time lost around reviews. Software can cut each part:
+
+| Lever | What Excel and email cause | What the product does |
+|---|---|---|
+| Time lost around reviews | Submissions missing the product, channel or launch date | Structured intake with required fields |
+| Time lost around reviews | Status buried in a spreadsheet; urgent pieces found late | Home cards and a queue sorted by launch date, overdue first |
+| Time per review | The same rules checked from memory every time | An automatic pre-check that flags the exact words, with the rule and a fix |
+| Rounds per piece | Vague feedback, wrong fixes | Confirmed issues with suggested fixes; a required note when requesting changes |
+| Rounds per piece | Resubmissions re-read in full | "What changed" between versions; decisions on unchanged words carry over |
+| Rounds per piece (next quarter) | The same partner makes the same mistake again | Recurring issues by rule and partner, for coaching |
+
+Assumptions: reviewers, internal marketers and affiliate partners all use the product, and affiliates are a large share of the volume; most issues in this kind of marketing repeat (rates without an APR, promises of approval, "pre-approved", missing disclosures), so many can be caught automatically; and **a person always decides**: the product speeds reviewers up and never approves anything by itself.
+
+## What's in it
+- **Home** (`/home`): one card per "what needs me now?", each opening the queue filtered to exactly that list. Reviewers: overdue, launching in 3 days and not approved, updated since you reviewed, to review, and recurring issues from the last 30 days. Marketers and partners: needs your changes, in review, launching in 3 days.
+- **Queue** (`/submissions`): tabs with counts (Needs review / Waiting on submitter / Done, worded for submitters as Needs your changes / In review / Done), and filters for launch date, product, channel, partner and "updated since you reviewed". Every filter lives in the URL, so back, refresh and shared links work.
+- **Submit** (`/submissions/new`): required fields checked first; the new submission opens with its pre-check flags already listed, so the submitter can fix "5.99%" before a reviewer looks.
+- **Review** (`/submissions/:id`): the copy exactly as written, flagged phrases highlighted and numbered (color is never the only signal), and per flag **Confirm issue** / **Not an issue…** / Reopen, saved on each click. Approve, request changes or reject, with a note the submitter sees and an internal one they don't. Disabled buttons give the server's reason.
+- **Fix and resubmit:** the submitter edits on the same page and saves a new version; the pre-check runs again, decisions on unchanged words carry over, and reviewers see "what changed" since they last looked. A rejected submission can be started again from its copy.
+- **Roles:** "Choose who you are" stands in for login; people with several roles (Jordan is a marketer and a reviewer; Sam works for two partners) switch with "View as". The server checks every request.
+- **History:** every decision, with who, when and the notes, in an append-only audit trail.
+
+## Key decisions and trade-offs
+- **A person decides every flag, and approves every piece.** Even copy with nothing flagged needs a reviewer's approval. The pre-check saves time; it doesn't replace judgment.
+- **Rules, not AI, for the pre-check.** Rules are predictable, explainable and point at exact characters, which a reviewer can trust and a test can pin down. An AI second pass for rewording the rules miss is the first thing I'd add, as suggestions a person still decides.
+- **Lean toward over-flagging.** A wrong flag costs one click ("Not an issue…", with a reason); a missed one costs a violation.
+- **Approve only when every flag is "not an issue".** A confirmed issue is a problem to fix, so the path is "request changes", not "approve anyway".
+- **Versions are never edited.** Changing the copy saves a new version and runs the pre-check again. Decisions carry over only when the same rule flags the same words at the place they moved to, so a decision never jumps to a different occurrence.
+- **The server is the source of truth.** Permissions live in one module; the screens show its answers (with reasons) instead of re-deriving them. A home card's number comes from the same query as the list it opens, so they can't disagree.
+- **Affiliates are first-class.** A partner sees only its own submissions; anything else is the same 404 as a missing id. They see feedback, but not internal notes or why a flag was set aside.
+- **Nobody reviews their own work**, checked by person rather than role, so switching to a reviewer role doesn't get around it.
+- **Plain words over status codes.** "Accept" read as "this copy is acceptable", the opposite of what it meant, so the buttons say "Confirm issue" and "Not an issue".
+- **Out of scope:** real login (the picker stands in for SSO), images and files (text only), notifications, a rules editor, and real regulatory coverage.
+
+## What the rules can't catch
+The rules are **illustrative examples, not legal advice**; in real life compliance owns the list. They match patterns, so they miss:
+- **Rewording:** "approval is basically a sure thing" isn't "guaranteed approval".
+- **Facts and context:** whether 5.99% is a real rate, whether an end date is real, or whether a disclosure is the approved wording rather than just containing its key phrase.
+- **Anything that isn't text:** images, video, audio, layout (a disclosure in tiny grey type).
+- **Rules outside the list:** state-specific requirements, comparisons with competitors, fair-lending tone.
+
+The "same sentence" checks are also approximate: an APR in the same sentence about a different number satisfies the rule.
+
+## What production would need
+- **Sign-in:** SSO, with an `HttpOnly` cookie session and roles from the company directory; partner access managed by ClearPath.
+- **Notifications:** email or Slack when something is waiting on you, and reminders before a launch date.
+- **Rules owned by compliance:** versioned and tested, editable without a code release.
+- **Files:** PDFs and images, with text extraction, so the pre-check covers what partners actually send.
+- **Operations:** monitoring and error tracking, backups, rate limiting, audit export and retention, and pagination once the queue is long.
+
+## What I'd build next
+1. **AI second pass:** suggestions for rewording the rules miss, marked as such and decided by a person like any flag.
+2. **Assignment:** claim a submission, so two reviewers don't open the same one.
+3. **Throughput history** on home: time to decision and rounds per piece over time, to show the product is working.
+4. **Withdraw:** the status exists; the action doesn't yet.
+5. **Version picker:** compare any two versions, not only "since you last reviewed".
+6. **First-visit tour** per role, and **bulk "Confirm selected"** for pieces with many flags.
+
+## How I built it
+I started from the brief and wrote the plan down first: the throughput levers, what's in and out of scope, the data model, the permission rules and the edge cases (an update during review, a decision on an outdated view, the same person in two roles). Then I built it in checkpoints, each a pull request with commits that pass on their own ([all pull requests](https://github.com/npodbere/clearpath-review/pulls?q=is%3Apr)):
+
+- foundation: scaffolding, data model, sign-in and roles
+- the pre-check rule engine, the submissions API, review decisions and the review screen
+- the queue, the submit form, and the deploy (early, so the live site existed from the middle on)
+- versions with carry-over and "what changed", the home page and recurring issues, the sample data, and the wording pass
+
+Each pull request was tested (backend against a real Postgres, including the permission and concurrency guards; frontend with React Testing Library), reviewed by an automated reviewer whose comments I checked against the code before fixing, and the deployed site was checked end to end with a script.
+
+<!-- AI-ASSISTANT NOTE: add a sentence here about how an AI coding assistant was used (or delete this comment). -->
+
+---
+
+# Reference
 
 ## Stack
 - **Backend:** Python 3.12, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL
@@ -44,6 +128,8 @@ Tests:
 
 Frontend layout: all styles live in `frontend/src/scss/` (tokens, mixins and global styles at its root; module files in `scss/components/` and `scss/pages/`, mirroring the code). Tests sit next to the code they test, in a `tests/` folder (e.g. `components/tests/`); shared test setup is in `src/tests/`.
 
+If a VPN firewall blocks Docker's bridge network on Linux (the database accepts a connection and drops it), use the host-network override: `COMPOSE_FILE=docker-compose.yml:docker-compose.hostnet.yml docker compose up -d --wait db`.
+
 ## Deploy (Railway)
 **Live demo: https://app-production-b8230f7c.up.railway.app** (pick a person to start; "Reset demo" restores the sample data).
 
@@ -68,7 +154,7 @@ railway domain --service app           # once: the public URL
 
 Run the production image locally: `docker compose --profile app up --build`, then http://localhost:8080. With the VPN override, also add `docker-compose.hostnet.yml`, as for the database.
 
-## Who is asking (sign-in)
+## Sign-in and settings
 There's no login screen in this demo: you pick a person, but the API checks every request as if login were real.
 
 1. `GET /api/memberships` (open): the "Choose who you are" list. Names and roles only, no emails.
@@ -77,22 +163,7 @@ There's no login screen in this demo: you pick a person, but the API checks ever
 
 Errors have a readable `detail` and a stable `code`: 401 `sign_in_required` / `invalid_session` / `session_expired`, 422 `role_required`, 403 `role_not_yours` (the same answer whether the role doesn't exist or isn't yours, so ids can't be probed) and 403 `wrong_role`.
 
-In the app:
-- **"Choose who you are"** groups people by team. Picking a card signs in as that role.
-- **The session is per browser tab** (`sessionStorage`), so one tab can be the reviewer and another the marketer. A reload keeps you signed in.
-- **People with several roles** (Jordan, Sam) get a **"View as"** menu. Switching changes only `X-Membership-Id` (same person, same token) and opens the home page for that role.
-- **When the token expires (8 hours) or the server rejects it**, you're sent back to the picker with the reason. There's no refresh token on purpose: signing in again is one click, and in production SSO handles it.
-- **"Reset demo"** restores the sample data for everyone, after a confirmation. It's a demo control, available in every role.
-- **Home** (`/home`, where you land after choosing who you are) answers "what needs me now?" with one number per card, each opening the queue already filtered to that list. The card asks the server for its count with the same filters the list uses, so the number and the list can't disagree.
-  - **Reviewers:** Overdue and Launching in 3 days, not approved (each split into "to review" and "waiting on changes", each part opening its own list, since the queue shows one tab at a time), Updated since you reviewed, To review, and **recurring issues** from the last 30 days: the rules reviewers keep confirming and the partners they're confirmed for (a partner opens their submissions), for coaching.
-  - **Marketers and partners:** Needs your changes, In review, and Launching in 3 days, not approved, plus "Submit new copy". Marketers see their own work, partners all of their partner's, as in their lists.
-  - Overdue and work waiting on you are highlighted in amber when above zero; an empty card says "Nothing here" and isn't a link. A card that fails to load offers "Try again" without affecting the others.
-- **The list** (`/submissions`) is the queue for reviewers and "My submissions" for marketers and affiliates, worded for each. Tabs show counts (Needs review / Waiting on submitter / Done, or Needs your changes / In review / Done), with filters for launch date, product, channel and, for reviewers, partner and "Updated since you reviewed". **Every filter lives in the URL**, so back, refresh and shared links work; unknown values are ignored. Reviewers see "Your submission" on their own work. Submitters see where things stand in plain words ("Changes requested – 2 issues to fix").
-- **Submitting** (`/submissions/new`) checks required fields first, shows the server's reasons next to the fields they belong to, then opens the new submission with its pre-check flags already listed, so they can be fixed before a reviewer looks.
-- **The review screen** (`/submissions/:id`) shows the copy exactly as written, with each flagged phrase highlighted and numbered (color is never the only signal). Clicking a highlight selects its flag. Reviewers mark each flag **"Confirm issue"** or **"Not an issue…"** (with a reason), or reopen it, which saves right away, then approve, request changes or reject in a dialog with shared and internal notes. Disabled buttons show the server's reason. If the submission changed meanwhile, the screen asks to reload. Submitters see the same page read-only, with the pre-check results as soon as they submit.
-- **Fixing and resubmitting:** the submitter edits the copy on the same page ("Resubmit with changes" after a change request, "Update copy" otherwise) and saves a new version; the pre-check runs again and the page says how many issues it found and how many kept their earlier decision. If a newer version was saved while they were editing (say, in another tab), the draft is kept, the page shows what that version changed, and nothing is saved until they choose to keep their draft (replacing it) or discard it and edit the latest. A reviewer coming back sees "Updated to v2 since you last reviewed (v1)" and **a word-level "What changed" view** (added and removed text marked with `<ins>`/`<del>`, color and a label, never color alone); the submitter sees their own changes since the review the same way. The queue marks submissions "Updated since you reviewed". A rejected submission offers "Start a new submission from this copy", prefilled and linked to the original (the server says when that's allowed, as `allowed_actions.start_again`).
-
-The demo stores the token where page scripts can read it. In production the session would be an `HttpOnly` cookie from SSO.
+The session is per browser tab (`sessionStorage`), so one tab can be the reviewer and another the marketer; when the token expires or is rejected, you're back at the picker with the reason. The demo stores the token where page scripts can read it. In production the session would be an `HttpOnly` cookie from SSO.
 
 Steps 1 and 2 and the demo reset exist only with `DEMO_MODE` on; without it they answer 404. **In production** steps 1 and 2 are replaced by SSO, which issues the token; everything from step 3 on stays the same. The demo's honest limit: anyone can pick any person.
 
@@ -190,5 +261,3 @@ Before a reviewer opens a piece, the server checks its copy against ClearPath's 
 - **Dodges are cleaned up before matching:** zero-width and other invisible characters, non-breaking spaces, curly quotes, and hyphens slipped into words. Highlights are mapped back, so they land on the characters that were actually written.
 - **Whole words only** ("APR" isn't "April"), and the same words get at most one flag per rule.
 - **Known limits:** patterns miss rewording. The rules lean toward over-flagging, because a false flag costs one click and a miss costs a violation.
-
-If a VPN firewall blocks Docker's bridge network on Linux (the database accepts a connection and drops it), use the host-network override: `COMPOSE_FILE=docker-compose.yml:docker-compose.hostnet.yml docker compose up -d --wait db`.
