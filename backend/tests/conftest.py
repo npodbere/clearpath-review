@@ -13,11 +13,35 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.config import get_settings, normalize_database_url
 from app.models import Base
 
+POSTGRES_MAX_IDENTIFIER_BYTES = 63
+
+
+def derive_test_database_name(app_database: str) -> str:
+    """The test database name for an app database, guaranteed not to be the app database.
+
+    The test setup DROPs this database, so it must never resolve to the real one. Postgres
+    silently truncates names longer than 63 bytes: for a 63-byte app database name,
+    "<name>_test" would be cut back to the app database's own name.
+    """
+    name = f"{app_database}_test"
+    if len(name.encode()) > POSTGRES_MAX_IDENTIFIER_BYTES:
+        raise ValueError(
+            f"Test database name {name!r} is longer than {POSTGRES_MAX_IDENTIFIER_BYTES} bytes, so "
+            "Postgres would truncate it (possibly to the app database's name). Use a shorter "
+            "database name in DATABASE_URL."
+        )
+    if name == app_database:
+        raise ValueError("The test database name must differ from the app database name.")
+    return name
+
+
 APP_URL = make_url(normalize_database_url(get_settings().database_url))
-TEST_URL = APP_URL.set(database=f"{APP_URL.database}_test")
+TEST_URL = APP_URL.set(database=derive_test_database_name(APP_URL.database))
 
 
 def _recreate_test_database() -> None:
+    # Checked again right before the destructive SQL, in case TEST_URL was changed.
+    assert TEST_URL.database == derive_test_database_name(APP_URL.database) != APP_URL.database
     admin = create_engine(APP_URL.set(database="postgres"), isolation_level="AUTOCOMMIT")
     with admin.connect() as conn:
         conn.execute(text(f'DROP DATABASE IF EXISTS "{TEST_URL.database}" WITH (FORCE)'))

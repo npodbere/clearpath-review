@@ -44,7 +44,7 @@ Seven tables: `affiliate`, `app_user`, `membership` (a person can hold several r
 
 Rules that must never break are enforced by the database itself, not only by application code:
 - an affiliate membership always names its affiliate, and other roles never do
-- a dismissed flag always has a reason; a flag highlights a valid range of the text or none at all (a whole-copy flag)
+- a dismissed flag always has a reason (whitespace doesn't count); a flag highlights a range **inside its version's copy, and its matched text is exactly that slice**, or no range at all (a whole-copy flag)
 - **versions are never edited** (flags point at character positions in a fixed text) and **the audit trail is append-only**: both are enforced by database triggers
 
 If a VPN firewall blocks Docker's bridge network on Linux (the database accepts a connection and drops it), use the host-network override: `COMPOSE_FILE=docker-compose.yml:docker-compose.hostnet.yml docker compose up -d --wait db`.
