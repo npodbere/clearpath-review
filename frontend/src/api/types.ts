@@ -99,9 +99,14 @@ export type SubmissionSummary = {
   updated_at: string
   /** You submitted it or wrote a version, so you can't review it. */
   yours: boolean
+  /** Reviewers: a newer version than the one you last decided on. */
+  updated_since_you_reviewed: boolean
 }
 
-export type SubmissionDetail = Omit<SubmissionSummary, 'current_version_no' | 'open_flags' | 'accepted_flags' | 'total_flags' | 'yours'> & {
+export type SubmissionDetail = Omit<
+  SubmissionSummary,
+  'current_version_no' | 'open_flags' | 'accepted_flags' | 'total_flags' | 'yours' | 'updated_since_you_reviewed'
+> & {
   based_on_submission_id: number | null
   created_at: string
   current_version: { version_no: number; created_at: string; created_by: Ref; copy_text: string }
@@ -109,6 +114,8 @@ export type SubmissionDetail = Omit<SubmissionSummary, 'current_version_no' | 'o
   versions: { version_no: number; created_at: string; created_by: Ref }[]
   history: ReviewEvent[]
   allowed_actions: Record<ActionName, Allowed>
+  /** The version to compare with for "what changed", when it's older than the current one. */
+  baseline: { version_no: number; copy_text: string } | null
 }
 
 export type FlagDecision = 'accept' | 'dismiss' | 'reopen'
@@ -134,6 +141,8 @@ export type NewSubmission = {
   channel: Channel
   launch_date: string
   copy_text: string
+  /** "Start a new submission from this copy" after a rejection. */
+  based_on_submission_id?: number
 }
 
 /** A 422 from FastAPI's own validation also lists the fields. */

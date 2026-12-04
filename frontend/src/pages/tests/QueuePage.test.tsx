@@ -26,6 +26,7 @@ function row(overrides: Partial<SubmissionSummary> = {}): SubmissionSummary {
     total_flags: 3,
     updated_at: '2026-12-03T18:00:00Z',
     yours: false,
+    updated_since_you_reviewed: false,
     ...overrides,
   }
 }

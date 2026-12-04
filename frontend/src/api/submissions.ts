@@ -42,6 +42,14 @@ export function createSubmission(body: NewSubmission) {
   return api<SubmissionDetail>('/api/submissions', { method: 'POST', body })
 }
 
+/** Save a new version of the copy. `expectedVersion` is the version that was edited. */
+export function createVersion(id: number, copyText: string, expectedVersion: number) {
+  return api<SubmissionDetail>(`/api/submissions/${id}/versions`, {
+    method: 'POST',
+    body: { copy_text: copyText, expected_version_no: expectedVersion },
+  })
+}
+
 /** One flag at a time: each click saves. `expectedVersion` is the version on screen. */
 export function decideFlag(flagId: number, decision: FlagDecision, expectedVersion: number, reason?: string) {
   return api<SubmissionDetail>(`/api/flags/${flagId}/decision`, {
