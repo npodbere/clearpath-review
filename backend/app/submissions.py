@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.auth import Actor
 from app.dates import today
-from app.errors import conflict, not_found, unprocessable
+from app.errors import ApiError, conflict, not_found, unprocessable
 from app.models import (
     Channel,
     EventType,
@@ -117,6 +117,17 @@ def get_visible_submission(session: Session, actor: Actor, submission_id: int) -
     )
     if submission is None or not can_see(actor, submission):
         raise not_found("submission_not_found", "Submission not found.")
+    return submission
+
+
+def lock_visible_submission(session: Session, actor: Actor, submission_id: int, missing: ApiError) -> Submission:
+    """The submission, locked until this transaction ends (so concurrent decisions and new
+    versions queue up), or `missing` if it doesn't exist or this actor may not see it."""
+    submission = session.scalar(
+        select(Submission).where(Submission.id == submission_id).with_for_update().execution_options(populate_existing=True)
+    )
+    if submission is None or not can_see(actor, submission):
+        raise missing
     return submission
 
 
