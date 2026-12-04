@@ -25,6 +25,7 @@ from app.models import (
     Visibility,
 )
 from app.permissions import allowed_actions, sees_internal
+from app.queue import Due, Filters, Tab, list_rows, tab_counts
 from app.submissions import (
     MAX_COPY,
     MAX_TITLE,
@@ -33,7 +34,6 @@ from app.submissions import (
     current_version,
     get_visible_submission,
     history,
-    list_visible_submissions,
 )
 
 router = APIRouter(prefix="/api/submissions", tags=["submissions"])
@@ -113,8 +113,16 @@ class SubmissionSummary(BaseModel):
     submitted_by: Ref
     current_version_no: int
     open_flags: int
+    accepted_flags: int  # confirmed issues the submitter has to fix
     total_flags: int
     updated_at: datetime
+    yours: bool  # you submitted it or wrote a version: you can't review it
+
+
+class TabCounts(BaseModel):
+    needs_review: int
+    waiting: int
+    done: int
 
 
 class SubmissionDetail(BaseModel):
@@ -216,27 +224,51 @@ def build_detail(session: Session, actor: Actor, s: Submission) -> SubmissionDet
 # --- endpoints -------------------------------------------------------------------------------
 
 
+def _filters(
+    tab: Tab | None = None,
+    due: Due | None = None,
+    product: Product | None = None,
+    channel: Channel | None = None,
+    affiliate_id: int | None = None,
+    mine: bool = False,
+) -> Filters:
+    """Query parameters shared by the list and the counts."""
+    return Filters(tab=tab, due=due, product=product, channel=channel, affiliate_id=affiliate_id, mine=mine)
+
+
 @router.get("", response_model=list[SubmissionSummary])
-def list_submissions(actor: Actor = Depends(get_actor), session: Session = Depends(get_session)) -> list[SubmissionSummary]:
-    """Everything this role may see, soonest launch first. Filters come with the queue screen."""
+def list_submissions(
+    filters: Filters = Depends(_filters), actor: Actor = Depends(get_actor), session: Session = Depends(get_session)
+) -> list[SubmissionSummary]:
+    """What this role may see, filtered. Done: most recently updated first; otherwise soonest launch first."""
     return [
         SubmissionSummary(
-            id=s.id,
-            title=s.title,
-            product=s.product,
-            channel=s.channel,
-            status=s.status,
-            launch_date=s.launch_date,
-            overdue=_overdue(s),
-            affiliate=_ref(s.affiliate),
-            submitted_by=_ref(s.submitted_by),
-            current_version_no=s.current_version_no,
-            open_flags=open_flags,
-            total_flags=total,
-            updated_at=s.updated_at,
+            id=r.submission.id,
+            title=r.submission.title,
+            product=r.submission.product,
+            channel=r.submission.channel,
+            status=r.submission.status,
+            launch_date=r.submission.launch_date,
+            overdue=_overdue(r.submission),
+            affiliate=_ref(r.submission.affiliate),
+            submitted_by=_ref(r.submission.submitted_by),
+            current_version_no=r.submission.current_version_no,
+            open_flags=r.open_flags,
+            accepted_flags=r.accepted_flags,
+            total_flags=r.total_flags,
+            updated_at=r.submission.updated_at,
+            yours=r.yours,
         )
-        for s, open_flags, total in list_visible_submissions(session, actor)
+        for r in list_rows(session, actor, filters)
     ]
+
+
+@router.get("/counts", response_model=TabCounts)
+def counts(
+    filters: Filters = Depends(_filters), actor: Actor = Depends(get_actor), session: Session = Depends(get_session)
+) -> TabCounts:
+    """How many match each tab, with the other filters applied. Same query as the list."""
+    return TabCounts(**{tab.value: n for tab, n in tab_counts(session, actor, filters).items()})
 
 
 @router.post("", response_model=SubmissionDetail, status_code=status.HTTP_201_CREATED)
