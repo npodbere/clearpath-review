@@ -2,10 +2,12 @@
 as the list and counts) and the recurring issues reviewers keep confirming."""
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
 
-from app.models import Role
-from tests.people import PRIYA_EMAIL, SAM_LANDING, alex, as_, maya, priya, sam_lendfinder
+from app.insights import recurring_issues
+from app.models import EventType, ReviewEvent, Role, Submission, SubmissionVersion, User, Visibility
+from tests.people import PRIYA_EMAIL, SAM_LANDING, alex, as_, maya, priya, sam_lendfinder, sam_ratescout
+from tests.test_submissions import new
 from tests.test_queue import counts, ids
 from tests.test_review import decide_flag, flags_of
 from tests.test_versions import V1, new_version
@@ -28,13 +30,34 @@ def test_updated_filter_lists_what_changed_since_you_reviewed(client, updated):
 
 
 def test_updated_filter_is_per_reviewer(client, updated):
-    assert ids(client, alex(updated), updated=True) == []  # Alex never reviewed it
-    assert ids(client, priya(updated), updated=True) == []  # only reviewers have a "last reviewed"
+    # Alex never reviewed it; non-reviewers have no "last reviewed". List and counts agree.
+    for who in (alex, priya, sam_lendfinder):
+        assert ids(client, who(updated), updated=True) == []
+        assert counts(client, who(updated), updated=True) == {"needs_review": 0, "waiting": 0, "done": 0}
 
 
 def test_updated_clears_once_you_act_on_the_new_version(client, updated):
     v2_flag = flags_of(updated, PRIYA_EMAIL)[0]
     decide_flag(client, maya(updated), v2_flag.id, "dismiss", "Footnote", version=2)
+    assert ids(client, maya(updated), updated=True) == []
+
+
+def test_reopening_a_flag_on_the_new_version_counts_as_reviewing_it(client, updated):
+    v2_flag = flags_of(updated, PRIYA_EMAIL)[0]
+    assert v2_flag.carried_from_flag_id is not None  # Maya's acceptance carried over to v2
+    response = decide_flag(client, maya(updated), v2_flag.id, "reopen", version=2)
+    assert response.status_code == 200, response.text
+    assert ids(client, maya(updated), updated=True) == []  # she looked at v2
+
+
+def test_an_internal_note_on_the_new_version_counts_as_reviewing_it(client, updated):
+    # Today a note is only written with a submission decision; this pins a note on its own too.
+    v2 = updated.scalar(select(SubmissionVersion).where(SubmissionVersion.submission_id == PRIYA_EMAIL, SubmissionVersion.version_no == 2))
+    maya_id = updated.scalar(select(User.id).where(User.name == "Maya Chen"))
+    updated.add(
+        ReviewEvent(submission_id=PRIYA_EMAIL, version_id=v2.id, actor_id=maya_id, acting_role=Role.REVIEWER, event_type=EventType.COMMENT, visibility=Visibility.INTERNAL, note="Checked")
+    )
+    updated.commit()
     assert ids(client, maya(updated), updated=True) == []
 
 
@@ -94,3 +117,45 @@ def test_period_must_be_1_to_365_days(client, seeded, days):
 def test_reviewer_role_matters_not_the_person(client, seeded):
     assert client.get("/api/insights/recurring-issues", headers=as_(seeded, "Jordan Lee", Role.MARKETER)).status_code == 403
     assert client.get("/api/insights/recurring-issues", headers=as_(seeded, "Jordan Lee", Role.REVIEWER)).status_code == 200
+
+
+def test_total_includes_internal_submissions(client, seeded):
+    confirm(client, seeded, PRIYA_EMAIL, "RATE_NEEDS_APR")  # internal: no partner
+    body = issues(client, maya(seeded))
+    assert (body["total"], body["by_partner"]) == (1, [])
+    assert body["by_rule"] == [{"rule_code": "RATE_NEEDS_APR", "title": "Rate shown without APR", "count": 1}]
+
+
+def test_by_rule_and_by_partner_keep_the_top_ones(client, seeded):
+    response = client.post("/api/submissions", json=new(copy_text="Guaranteed approval, no credit check!"), headers=sam_ratescout(seeded))
+    assert response.status_code == 201, response.text
+    ratescout_post = response.json()["id"]
+    confirm(client, seeded, SAM_LANDING, "NO_GUARANTEE")
+    confirm(client, seeded, SAM_LANDING, "NO_CREDIT_CHECK")
+    confirm(client, seeded, ratescout_post, "NO_GUARANTEE")
+
+    top = recurring_issues(seeded, days=30, limit=1)
+    assert top.total == 3  # the limit never changes the total
+    assert [(r.rule_code, r.count) for r in top.by_rule] == [("NO_GUARANTEE", 2)]
+    assert [(p.name, p.count) for p in top.by_partner] == [("LendFinder", 2)]
+
+
+def test_reconfirming_a_carried_flag_counts_in_the_new_period(client, seeded):
+    confirm(client, seeded, PRIYA_EMAIL, "RATE_NEEDS_APR")
+    new_version(client, priya(seeded), PRIYA_EMAIL, "New first line. " + V1)  # carried to v2, same date
+    seeded.execute(text("UPDATE flag SET decided_at = now() - interval '60 days' WHERE status = 'accepted'"))
+    seeded.commit()
+    assert issues(client, maya(seeded))["total"] == 0  # confirmed before the period, only carried since
+
+    confirm(client, seeded, PRIYA_EMAIL, "RATE_NEEDS_APR", decision="reopen", version=2)
+    confirm(client, seeded, PRIYA_EMAIL, "RATE_NEEDS_APR", version=2)
+    assert issues(client, maya(seeded))["total"] == 1
+    assert next(f for f in flags_of(seeded, PRIYA_EMAIL) if f.rule_code == "RATE_NEEDS_APR").carried_from_flag_id is not None
+
+
+def test_an_issue_confirmed_on_two_versions_counts_once(client, seeded):
+    confirm(client, seeded, PRIYA_EMAIL, "RATE_NEEDS_APR")
+    new_version(client, priya(seeded), PRIYA_EMAIL, "New first line. " + V1)
+    confirm(client, seeded, PRIYA_EMAIL, "RATE_NEEDS_APR", decision="reopen", version=2)
+    confirm(client, seeded, PRIYA_EMAIL, "RATE_NEEDS_APR", version=2)
+    assert issues(client, maya(seeded))["total"] == 1

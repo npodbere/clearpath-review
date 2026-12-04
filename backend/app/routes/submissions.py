@@ -118,7 +118,7 @@ class SubmissionSummary(BaseModel):
     total_flags: int
     updated_at: datetime
     yours: bool  # you submitted it or wrote a version: you can't review it
-    updated_since_you_reviewed: bool  # reviewers: a newer version than the one you last decided on
+    updated_since_you_reviewed: bool  # reviewers: a newer version than the last one you acted on
 
 
 class TabCounts(BaseModel):

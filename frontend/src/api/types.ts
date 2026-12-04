@@ -99,7 +99,7 @@ export type SubmissionSummary = {
   updated_at: string
   /** You submitted it or wrote a version, so you can't review it. */
   yours: boolean
-  /** Reviewers: a newer version than the one you last decided on. */
+  /** Reviewers: a newer version than the last one you acted on (decided, reopened a flag or left a note). */
   updated_since_you_reviewed: boolean
 }
 
