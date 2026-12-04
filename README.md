@@ -91,8 +91,6 @@ I started from the brief and wrote the plan down first: the throughput levers, w
 
 Each pull request was tested (backend against a real Postgres, including the permission and concurrency guards; frontend with React Testing Library), reviewed by an automated reviewer whose comments I checked against the code before fixing, and the deployed site was checked end to end with a script.
 
-<!-- AI-ASSISTANT NOTE: add a sentence here about how an AI coding assistant was used (or delete this comment). -->
-
 ---
 
 # Reference
