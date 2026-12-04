@@ -82,12 +82,12 @@ export default function FlagCard({ flag, number, selected, canDecide, pending, b
         <div className={styles.actions}>
           {flag.status !== 'accepted' && (
             <button type="button" className={styles.accept} disabled={busy} onClick={() => void onDecide('accept')}>
-              Accept
+              Confirm issue
             </button>
           )}
           {flag.status !== 'dismissed' && (
             <button type="button" className={styles.secondary} disabled={busy} onClick={() => setDismissing(true)}>
-              Dismiss…
+              Not an issue…
             </button>
           )}
           {flag.status !== 'open' && (
@@ -107,12 +107,12 @@ export default function FlagCard({ flag, number, selected, canDecide, pending, b
           }}
         >
           <label htmlFor={reasonId} className={styles.label}>
-            Why dismiss it? (internal: the submitter won't see this)
+            Why isn't it an issue? (internal: the submitter won't see this)
           </label>
           <textarea id={reasonId} value={reason} onChange={(e) => setReason(e.target.value)} rows={2} autoFocus />
           <div className={styles.actions}>
             <button type="submit" className={styles.accept} disabled={!reason.trim() || busy}>
-              {pending ? 'Saving…' : 'Dismiss flag'}
+              {pending ? 'Saving…' : 'Mark not an issue'}
             </button>
             <button type="button" className={styles.secondary} disabled={pending} onClick={() => setDismissing(false)}>
               Cancel

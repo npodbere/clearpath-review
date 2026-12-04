@@ -23,14 +23,16 @@ export const STATUS: Record<SubmissionStatus, string> = {
 
 export const SEVERITY: Record<Severity, string> = { high: 'High', medium: 'Medium', low: 'Low' }
 
-export const FLAG_STATUS: Record<FlagStatus, string> = { open: 'Open', accepted: 'Accepted', dismissed: 'Dismissed' }
+// Plain words for what a flag decision means. The API keeps `accept` / `dismiss`: "Accepted" read
+// as "this copy is acceptable", the opposite of a confirmed problem.
+export const FLAG_STATUS: Record<FlagStatus, string> = { open: 'Open', accepted: 'Confirmed issue', dismissed: 'Not an issue' }
 
 export const EVENT: Record<EventType, string> = {
   submitted: 'Submitted',
   updated_during_review: 'Updated during review',
   resubmitted: 'Resubmitted',
-  flag_accepted: 'Accepted a flag',
-  flag_dismissed: 'Dismissed a flag',
+  flag_accepted: 'Confirmed an issue',
+  flag_dismissed: 'Marked a flag not an issue',
   flag_reopened: 'Reopened a flag',
   changes_requested: 'Requested changes',
   approved: 'Approved',

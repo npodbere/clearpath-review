@@ -132,7 +132,7 @@ def test_approve_needs_every_flag_dismissed(client, seeded):
     decide_flag(client, maya(seeded), second.id, "dismiss", "Date is in the footer")
     response = decide(client, maya(seeded), PRIYA_EMAIL, "approve")
     assert_error(response, 409, "flags_accepted")
-    assert response.json()["detail"] == "1 accepted issue needs fixing. Request changes instead."
+    assert response.json()["detail"] == "1 confirmed issue needs fixing. Request changes instead."
 
     decide_flag(client, maya(seeded), first.id, "dismiss", "APR is in the same sentence after all")
     body = decide(client, maya(seeded), PRIYA_EMAIL, "approve", shared="Good to go").json()
@@ -145,7 +145,7 @@ def test_detail_explains_why_approve_is_blocked_by_accepted_flags(client, seeded
     for flag in flags_of(seeded, PRIYA_EMAIL):
         decide_flag(client, maya(seeded), flag.id, "accept")
     approve = client.get(f"/api/submissions/{PRIYA_EMAIL}", headers=maya(seeded)).json()["allowed_actions"]["approve"]
-    assert approve == {"allowed": False, "reason": "2 accepted issues need fixing. Request changes instead."}
+    assert approve == {"allowed": False, "reason": "2 confirmed issues need fixing. Request changes instead."}
 
 
 def test_zero_flags_is_approved_by_a_person(client, seeded):

@@ -17,7 +17,7 @@ const COPY: Record<SubmissionDecision, { button: string; title: string; confirm:
     button: 'Request changes…',
     title: 'Request changes',
     confirm: 'Request changes',
-    sharedLabel: 'What should they change? (required unless you accepted a flag)',
+    sharedLabel: 'What should they change? (required unless you confirmed an issue)',
   },
   reject: { button: 'Reject…', title: 'Reject this submission?', confirm: 'Reject', sharedLabel: 'Why is it rejected? (required, the submitter sees it)' },
 }
