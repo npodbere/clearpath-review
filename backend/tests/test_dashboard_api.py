@@ -175,6 +175,8 @@ def test_reopening_or_dismissing_on_a_later_version_removes_the_confirmation(cli
 def test_an_issue_fixed_in_a_later_version_still_counts(client, seeded):
     # Confirmed on v1, gone from v2: exactly the mistake worth coaching on.
     confirm(client, seeded, PRIYA_EMAIL, "RATE_NEEDS_APR")
-    new_version(client, priya(seeded), PRIYA_EMAIL, V1.replace("5.99%", "5.99% APR"))
+    response = new_version(client, priya(seeded), PRIYA_EMAIL, V1.replace("5.99%", "5.99% APR"))
+    assert response.status_code == 201, response.text
+    assert "RATE_NEEDS_APR" not in [f["rule_code"] for f in response.json()["flags"]]  # fixed in v2
     body = issues(client, maya(seeded))
     assert (body["total"], body["by_rule"][0]["rule_code"]) == (1, "RATE_NEEDS_APR")

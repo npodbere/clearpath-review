@@ -2,6 +2,7 @@
 compliance uses to coach a team or a partner, so the same mistakes stop coming back (fewer review
 rounds is the throughput goal)."""
 
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -58,21 +59,28 @@ def recurring_issues(session: Session, days: int, limit: int = 5) -> RecurringIs
     confirmed = (Flag.status == FlagStatus.ACCEPTED, Flag.decided_at >= since, Flag.rule_code.is_not(None), latest)
     issue = func.count(Flag.id)
 
-    rule_rows = session.execute(select(Flag.rule_code, issue).where(*confirmed).group_by(Flag.rule_code).order_by(issue.desc(), Flag.rule_code)).all()
-    partner_rows = session.execute(
-        select(Affiliate.id, Affiliate.name, issue)
+    # One query, grouped by rule and partner, so `total`, `by_rule` and `by_partner` all come from
+    # the same snapshot of the data.
+    rows = session.execute(
+        select(Flag.rule_code, Affiliate.id, Affiliate.name, issue)
         .select_from(Flag)
         .join(SubmissionVersion, SubmissionVersion.id == Flag.version_id)
         .join(Submission, Submission.id == SubmissionVersion.submission_id)
-        .join(Affiliate, Affiliate.id == Submission.affiliate_id)
+        .outerjoin(Affiliate, Affiliate.id == Submission.affiliate_id)
         .where(*confirmed)
-        .group_by(Affiliate.id, Affiliate.name)
-        .order_by(issue.desc(), Affiliate.name)
-        .limit(limit)
+        .group_by(Flag.rule_code, Affiliate.id, Affiliate.name)
     ).all()
+    by_rule: dict[str, int] = defaultdict(int)
+    by_partner: dict[tuple[int, str], int] = defaultdict(int)
+    for rule_code, affiliate_id, name, n in rows:
+        by_rule[rule_code] += n
+        if affiliate_id is not None:  # internal submissions have no partner
+            by_partner[(affiliate_id, name)] += n
+    top_rules = sorted(by_rule.items(), key=lambda r: (-r[1], r[0]))[:limit]
+    top_partners = sorted(by_partner.items(), key=lambda p: (-p[1], p[0][1]))[:limit]
     return RecurringIssues(
         days=days,
-        total=sum(n for _, n in rule_rows),  # one latest flag per issue, so no double count
-        by_rule=[RuleCount(code, RULE_TITLES.get(code, code), n) for code, n in rule_rows[:limit]],
-        by_partner=[PartnerCount(aid, name, n) for aid, name, n in partner_rows],
+        total=sum(by_rule.values()),  # one latest flag per issue, so no double count
+        by_rule=[RuleCount(code, RULE_TITLES.get(code, code), n) for code, n in top_rules],
+        by_partner=[PartnerCount(aid, name, n) for (aid, name), n in top_partners],
     )
