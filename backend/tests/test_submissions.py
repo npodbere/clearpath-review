@@ -154,6 +154,15 @@ def test_start_again_from_a_submission_you_cant_see_is_404(client, seeded):
     assert response.status_code == 404
 
 
+def test_start_again_from_another_partners_rejected_submission_is_404(client, seeded):
+    # Rejected, so only the partner boundary stops it: same person, other partner's role.
+    seeded.get(Submission, SAM_LANDING).status = SubmissionStatus.REJECTED
+    seeded.commit()
+    response = client.post("/api/submissions", json=new(based_on_submission_id=SAM_LANDING), headers=sam_ratescout(seeded))
+    assert (response.status_code, response.json()["code"]) == (404, "submission_not_found")
+    assert count(seeded, Submission) == 3
+
+
 # --- who sees what ---------------------------------------------------------------------------
 
 
