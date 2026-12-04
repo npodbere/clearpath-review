@@ -1,6 +1,7 @@
 """Sample data. Safe to run any number of times: it empties the tables and fills them again.
 
-    uv run python -m app.seed
+    uv run python -m app.seed             # always: empties the tables and seeds again
+    uv run python -m app.seed --if-empty  # only when there are no people yet (used on deploy)
 
 People, affiliates and memberships (the "Choose who you are" list), plus a few submissions
 created through the real submit flow, so their flags come from the actual rules. The full set
@@ -9,6 +10,7 @@ of sample stories comes later.
 All emails and websites use the reserved .example domain, so nothing points at a real company.
 """
 
+import sys
 from datetime import timedelta
 
 from sqlalchemy import text
@@ -123,9 +125,23 @@ def seed(session: Session) -> None:
         )
 
 
-def main() -> None:
+def seed_if_empty(session: Session) -> bool:
+    """Seed only a database with no people yet. Used on every container start, so a restart or a
+    redeploy never wipes what people did in the demo. Returns whether it seeded."""
+    if session.query(User).first() is not None:
+        return False
+    seed(session)
+    return True
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = sys.argv[1:] if argv is None else argv
     with SessionLocal() as session:
-        seed(session)
+        if "--if-empty" in args and not seed_if_empty(session):
+            print("Demo data already present: not seeding.")
+            return
+        if "--if-empty" not in args:
+            seed(session)
         people = session.query(User).count()
         memberships = session.query(Membership).count()
     print(f"Seeded {len(AFFILIATES)} affiliates, {people} people, {memberships} memberships, {len(SUBMISSIONS)} submissions.")

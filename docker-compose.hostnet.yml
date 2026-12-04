@@ -11,3 +11,9 @@ services:
     command: ["postgres", "-p", "5433", "-c", "listen_addresses=127.0.0.1"]
     environment:
       PGPORT: "5433"
+  app:
+    network_mode: host
+    ports: !reset []
+    environment:
+      DATABASE_URL: postgresql+psycopg://clearpath:clearpath@127.0.0.1:5433/clearpath
+      PORT: "8080"

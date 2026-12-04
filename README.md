@@ -44,6 +44,25 @@ Tests:
 
 Frontend layout: all styles live in `frontend/src/scss/` (tokens, mixins and global styles at its root; module files in `scss/components/` and `scss/pages/`, mirroring the code). Tests sit next to the code they test, in a `tests/` folder (e.g. `components/tests/`); shared test setup is in `src/tests/`.
 
+## Deploy (Railway)
+**Live demo: https://app-production-b8230f7c.up.railway.app** (pick a person to start; "Reset demo" restores the sample data).
+
+One Docker image (`Dockerfile`): stage 1 builds the React app, stage 2 is the API with that build, run as an unprivileged user. FastAPI serves `/api` and the app, so production is one service and one URL. `railway.json` builds from the Dockerfile, checks `/api/health` and restarts on failure.
+
+Each start runs `alembic upgrade head`, then `python -m app.seed --if-empty` (sample data only when the database has no people yet, so a restart or redeploy never wipes the demo), then `uvicorn` on Railway's `$PORT`.
+
+```bash
+railway login
+railway init                    # once: create the project
+railway add --database postgres # once: Railway Postgres
+railway variables --set ENVIRONMENT=production --set DEMO_MODE=true \
+  --set 'DATABASE_URL=${{Postgres.DATABASE_URL}}' --set JWT_SECRET=<48+ random characters>
+railway up                      # build and deploy the local code
+railway domain                  # once: the public URL
+```
+
+Run the production image locally: `docker compose --profile app up --build`, then http://localhost:8080. With the VPN override, also add `docker-compose.hostnet.yml`, as for the database.
+
 ## Who is asking (sign-in)
 There's no login screen in this demo: you pick a person, but the API checks every request as if login were real.
 

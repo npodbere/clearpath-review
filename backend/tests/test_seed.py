@@ -20,3 +20,21 @@ def test_seed_has_the_people_the_demo_needs(session):
 
     reviewers = session.query(Membership).filter_by(role=Role.REVIEWER).count()
     assert reviewers >= 2, "a second reviewer is needed to review Jordan's work"
+
+
+def test_seed_if_empty_fills_an_empty_database(session):
+    from app.seed import seed_if_empty
+
+    assert seed_if_empty(session) is True
+    assert session.query(User).count() == 7
+
+
+def test_seed_if_empty_never_wipes_existing_data(session):
+    from app.models import Submission
+    from app.seed import seed_if_empty
+
+    seed(session)
+    session.get(Submission, 1).title = "Edited in the demo"
+    session.commit()
+    assert seed_if_empty(session) is False
+    assert session.get(Submission, 1).title == "Edited in the demo"
