@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import HomePage from '../pages/HomePage'
 import { sessionStore } from '../session/store'
-import { jsonResponse, maya, samLendFinder, sessionFor } from '../test/fixtures'
+import { jordanMarketer, jordanReviewer, jsonResponse, maya, samLendFinder, sessionFor } from '../test/fixtures'
 import AppLayout from './AppLayout'
 
 function renderApp() {
@@ -41,6 +41,7 @@ describe('AppLayout', () => {
 
     expect(screen.getByRole('banner')).toHaveTextContent('Maya ChenCompliance reviewer')
     expect(screen.getByRole('heading', { name: 'Review queue' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Change role/ })).not.toBeInTheDocument() // one role: no menu
   })
 
   it('shows only the affiliate partner\'s work in an affiliate role', () => {
@@ -51,6 +52,18 @@ describe('AppLayout', () => {
     expect(screen.getByRole('heading', { name: 'LendFinder submissions' })).toBeInTheDocument()
   })
 
+  it('lets a person with two roles switch with "View as"', async () => {
+    stubMe({ user: { id: 4, name: 'Jordan Lee' }, memberships: [jordanMarketer, jordanReviewer], acting_as: jordanMarketer })
+    sessionStore.signIn(sessionFor(jordanMarketer, [jordanMarketer, jordanReviewer]))
+    renderApp()
+    expect(screen.getByRole('heading', { name: 'My submissions' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /acting as Marketer. Change role/ }))
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: /Compliance reviewer/ }))
+
+    expect(screen.getByRole('heading', { name: 'Review queue' })).toBeInTheDocument()
+    expect(sessionStore.get().session?.actingAs.membership_id).toBe(5)
+  })
 
   it('returns to the picker with the reason when the server rejects the saved session', async () => {
     stubMe({ detail: 'Invalid session. Pick a person again.', code: 'invalid_session' }, 401)
@@ -72,4 +85,22 @@ describe('AppLayout', () => {
     expect(sessionStore.get()).toEqual({ session: null, notice: null })
   })
 
+  it('resets the demo data only after confirming', async () => {
+    const fetchMock = stubMe({ user: { id: 1, name: 'Maya Chen' }, memberships: [maya], acting_as: maya })
+    sessionStore.signIn(sessionFor(maya))
+    renderApp()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reset demo' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Reset the demo data?' })
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(dialog).not.toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/demo/reset', expect.anything())
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reset demo' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Reset demo data' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Demo data restored.')
+    expect(fetchMock).toHaveBeenCalledWith('/api/demo/reset', expect.objectContaining({ method: 'POST' }))
+    expect(sessionStore.get().session).not.toBeNull() // you stay signed in
+  })
 })
