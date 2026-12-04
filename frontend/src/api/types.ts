@@ -22,3 +22,90 @@ export type MeResponse = { user: Person; memberships: Membership[]; acting_as: M
 
 /** Every API error has a readable `detail` and a stable `code`. */
 export type ErrorBody = { detail: string; code: string }
+
+// --- submissions and review ------------------------------------------------------------------
+
+export type Product = 'personal_loan' | 'credit_card' | 'mortgage_prequal'
+export type Channel = 'email' | 'social' | 'display' | 'landing_page'
+export type SubmissionStatus = 'in_review' | 'changes_requested' | 'approved' | 'rejected' | 'withdrawn'
+export type Severity = 'high' | 'medium' | 'low'
+export type FlagStatus = 'open' | 'accepted' | 'dismissed'
+export type EventType =
+  | 'submitted'
+  | 'updated_during_review'
+  | 'resubmitted'
+  | 'flag_accepted'
+  | 'flag_dismissed'
+  | 'flag_reopened'
+  | 'changes_requested'
+  | 'approved'
+  | 'rejected'
+  | 'withdrawn'
+  | 'comment'
+
+export type Ref = { id: number; name: string }
+
+export type Flag = {
+  id: number
+  source: 'rule' | 'ai'
+  rule_code: string | null
+  severity: Severity
+  title: string
+  explanation: string
+  suggested_fix: string
+  /** Positions in the copy, counted in Unicode code points (as Python counts). null = whole copy. */
+  start: number | null
+  end: number | null
+  matched_text: string | null
+  status: FlagStatus
+  decided_by: Ref | null
+  decided_at: string | null
+  /** Why it was dismissed. Hidden (null) for affiliates. */
+  decision_reason: string | null
+  carried_over: boolean
+}
+
+export type ReviewEvent = {
+  id: number
+  type: EventType
+  actor: Ref
+  acting_role: Role
+  version_id: number | null
+  flag_id: number | null
+  note: string | null
+  visibility: 'internal' | 'shared'
+  created_at: string
+}
+
+export type Allowed = { allowed: boolean; reason: string | null }
+
+export type ActionName = 'decide_flags' | 'approve' | 'request_changes' | 'reject' | 'update'
+
+export type SubmissionSummary = {
+  id: number
+  title: string
+  product: Product
+  channel: Channel
+  status: SubmissionStatus
+  launch_date: string
+  overdue: boolean
+  affiliate: Ref | null
+  submitted_by: Ref
+  current_version_no: number
+  open_flags: number
+  total_flags: number
+  updated_at: string
+}
+
+export type SubmissionDetail = Omit<SubmissionSummary, 'current_version_no' | 'open_flags' | 'total_flags'> & {
+  based_on_submission_id: number | null
+  created_at: string
+  current_version: { version_no: number; created_at: string; created_by: Ref; copy_text: string }
+  flags: Flag[]
+  versions: { version_no: number; created_at: string; created_by: Ref }[]
+  history: ReviewEvent[]
+  allowed_actions: Record<ActionName, Allowed>
+}
+
+export type FlagDecision = 'accept' | 'dismiss' | 'reopen'
+export type SubmissionDecision = 'approve' | 'request_changes' | 'reject'
