@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
-import { countSubmissions, listSubmissions, queryString } from '../api/submissions'
-import type { Membership, QueueFilters, SubmissionSummary, Tab, TabCounts } from '../api/types'
+import { countSubmissions, listAffiliates, listSubmissions, queryString } from '../api/submissions'
+import type { Membership, QueueFilters, Ref, SubmissionSummary, Tab, TabCounts } from '../api/types'
 import StatusBadge from '../components/StatusBadge'
 import { DUE, parseFilters, plainStatus, tabsFor } from '../review/filters'
 import { CHANNEL, formatDate, PRODUCT } from '../review/labels'
@@ -26,6 +26,8 @@ export default function QueuePage() {
   const [counts, setCounts] = useState<Loaded<TabCounts> | null>(null)
   const [rows, setRows] = useState<Loaded<SubmissionSummary[]> | null>(null)
   const [reloads, setReloads] = useState(0)
+  const [partners, setPartners] = useState<Ref[]>([])
+  const tabRefs = useRef(new Map<Tab, HTMLButtonElement>())
 
   const membership = session!.actingAs
   const isReviewer = membership.role === 'reviewer'
@@ -39,10 +41,20 @@ export default function QueuePage() {
   )
   const countsKey = `${queryString(base)}#${reloads}`
   const tabs = tabsFor(membership.role)
-  const loadedCounts = counts?.key === countsKey && 'value' in counts ? counts.value : null
-  // Reviewers start on "Needs review". Submitters start on the first tab with anything in it.
+  const countsNow = counts?.key === countsKey ? counts : null
+  const loadedCounts = countsNow && 'value' in countsNow ? countsNow.value : null
+  const countsError = countsNow && 'error' in countsNow ? countsNow.error : null
+  // Reviewers start on "Needs review". Submitters start on the first tab with anything in it
+  // (or the first tab, if the counts can't be loaded).
   const tab: Tab | null =
-    url.tab ?? (isReviewer ? 'needs_review' : loadedCounts ? (tabs.find((t) => loadedCounts[t.tab] > 0) ?? tabs[0]).tab : null)
+    url.tab ??
+    (isReviewer
+      ? 'needs_review'
+      : loadedCounts
+        ? (tabs.find((t) => loadedCounts[t.tab] > 0) ?? tabs[0]).tab
+        : countsError
+          ? tabs[0].tab
+          : null)
   const rowsKey = `${queryString({ ...base, tab: tab ?? undefined })}#${reloads}`
 
   useEffect(() => {
@@ -66,6 +78,29 @@ export default function QueuePage() {
     return () => controller.abort()
   }, [base, rowsKey, tab])
 
+  // The partner filter offers the partners this role may see, whatever is on screen.
+  useEffect(() => {
+    if (!isReviewer) return
+    const controller = new AbortController()
+    listAffiliates(controller.signal)
+      .then(setPartners)
+      .catch(() => {
+        // The filter just offers fewer options; the list itself still works.
+      })
+    return () => controller.abort()
+  }, [isReviewer])
+
+  /** Tabs: arrow keys, Home and End move between them (and show that tab). */
+  function onTabKey(e: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const last = tabs.length - 1
+    const next = { ArrowRight: index === last ? 0 : index + 1, ArrowLeft: index === 0 ? last : index - 1, Home: 0, End: last }[e.key]
+    if (next === undefined) return
+    e.preventDefault()
+    const target = tabs[next].tab
+    tabRefs.current.get(target)?.focus()
+    setFilter('tab', target)
+  }
+
   function setFilter(name: string, value: string | undefined) {
     const next = new URLSearchParams(params)
     if (value) next.set(name, value)
@@ -76,9 +111,6 @@ export default function QueuePage() {
   const current = rows?.key === rowsKey ? rows : null
   const list = current && 'value' in current ? current.value : null
   const filtered = Boolean(url.due || url.product || url.channel || url.affiliate_id)
-  // Partner options come from what's on screen (plus the one selected), so they only offer
-  // partners that exist in this list.
-  const partners = new Map((list ?? []).filter((r) => r.affiliate).map((r) => [r.affiliate!.id, r.affiliate!.name]))
 
   return (
     <section>
@@ -91,20 +123,37 @@ export default function QueuePage() {
         )}
       </div>
 
-      <nav className={styles.tabs} aria-label="Status">
-        {tabs.map(({ tab: t, label }) => (
+      <div className={styles.tabs} role="tablist" aria-label="Status">
+        {tabs.map(({ tab: t, label }, index) => (
           <button
             key={t}
+            ref={(el) => {
+              if (el) tabRefs.current.set(t, el)
+              else tabRefs.current.delete(t)
+            }}
+            id={`queue-tab-${t}`}
             type="button"
+            role="tab"
             className={styles.tab}
-            aria-current={t === tab ? 'page' : undefined}
+            aria-selected={t === tab}
+            aria-controls="queue-panel"
+            tabIndex={t === tab || (tab === null && index === 0) ? 0 : -1}
             onClick={() => setFilter('tab', t)}
+            onKeyDown={(e) => onTabKey(e, index)}
           >
             {label}
             {loadedCounts && <span className={styles.count}>{loadedCounts[t]}</span>}
           </button>
         ))}
-      </nav>
+      </div>
+      {countsError && (
+        <div className={styles.error} role="alert">
+          <p>Couldn't load the counts: {countsError}</p>
+          <button type="button" className={styles.retry} onClick={() => setReloads((n) => n + 1)}>
+            Try again
+          </button>
+        </div>
+      )}
 
       <div className={styles.filters} role="group" aria-label="Filters">
         <label>
@@ -145,9 +194,9 @@ export default function QueuePage() {
             Partner
             <select value={url.affiliate_id ?? ''} onChange={(e) => setFilter('affiliate_id', e.target.value)}>
               <option value="">Any partner</option>
-              {[...partners].map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
+              {partners.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
                 </option>
               ))}
             </select>
@@ -170,60 +219,62 @@ export default function QueuePage() {
         )}
       </div>
 
-      {current === null && <p className={styles.muted}>Loading submissions…</p>}
-      {current && 'error' in current && (
-        <div className={styles.error} role="alert">
-          <p>{current.error}</p>
-          <button type="button" className={styles.retry} onClick={() => setReloads((n) => n + 1)}>
-            Try again
-          </button>
-        </div>
-      )}
-      {list && list.length === 0 && (
-        <p className={styles.empty}>
-          {filtered ? 'Nothing matches these filters.' : 'Nothing here right now.'}
-          {!isReviewer && tab === 'waiting' && !filtered && ' When a reviewer asks for changes, it shows up here.'}
-        </p>
-      )}
-      {list && list.length > 0 && (
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th scope="col">Submission</th>
-              <th scope="col">Status</th>
-              {isReviewer && <th scope="col">Open flags</th>}
-              <th scope="col">Launch</th>
-              <th scope="col">{isReviewer ? 'Submitted by' : 'Product'}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.map((s) => (
-              <tr key={s.id}>
-                <td>
-                  <Link to={`/submissions/${s.id}`}>{s.title}</Link>
-                  {isReviewer && s.yours && <span className={styles.yours}>Your submission</span>}
-                </td>
-                <td>{isReviewer ? <StatusBadge status={s.status} /> : plainStatus(s)}</td>
-                {isReviewer && <td>{s.open_flags === 0 ? 'None' : `${s.open_flags} of ${s.total_flags}`}</td>}
-                <td>
-                  {formatDate(s.launch_date)}
-                  {s.overdue && <span className={styles.overdue}>Overdue</span>}
-                </td>
-                <td>
-                  {isReviewer ? (
-                    <>
-                      {s.submitted_by.name}
-                      {s.affiliate && <span className={styles.muted}> · {s.affiliate.name}</span>}
-                    </>
-                  ) : (
-                    `${PRODUCT[s.product]} · ${CHANNEL[s.channel]}`
-                  )}
-                </td>
+      <div id="queue-panel" role="tabpanel" aria-labelledby={tab ? `queue-tab-${tab}` : undefined}>
+        {current === null && <p className={styles.muted}>Loading submissions…</p>}
+        {current && 'error' in current && (
+          <div className={styles.error} role="alert">
+            <p>{current.error}</p>
+            <button type="button" className={styles.retry} onClick={() => setReloads((n) => n + 1)}>
+              Try again
+            </button>
+          </div>
+        )}
+        {list && list.length === 0 && (
+          <p className={styles.empty}>
+            {filtered ? 'Nothing matches these filters.' : 'Nothing here right now.'}
+            {!isReviewer && tab === 'waiting' && !filtered && ' When a reviewer asks for changes, it shows up here.'}
+          </p>
+        )}
+        {list && list.length > 0 && (
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th scope="col">Submission</th>
+                <th scope="col">Status</th>
+                {isReviewer && <th scope="col">Open flags</th>}
+                <th scope="col">Launch</th>
+                <th scope="col">{isReviewer ? 'Submitted by' : 'Product'}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+            </thead>
+            <tbody>
+              {list.map((s) => (
+                <tr key={s.id}>
+                  <td>
+                    <Link to={`/submissions/${s.id}`}>{s.title}</Link>
+                    {isReviewer && s.yours && <span className={styles.yours}>Your submission</span>}
+                  </td>
+                  <td>{isReviewer ? <StatusBadge status={s.status} /> : plainStatus(s)}</td>
+                  {isReviewer && <td>{s.open_flags === 0 ? 'None' : `${s.open_flags} of ${s.total_flags}`}</td>}
+                  <td>
+                    {formatDate(s.launch_date)}
+                    {s.overdue && <span className={styles.overdue}>Overdue</span>}
+                  </td>
+                  <td>
+                    {isReviewer ? (
+                      <>
+                        {s.submitted_by.name}
+                        {s.affiliate && <span className={styles.muted}> · {s.affiliate.name}</span>}
+                      </>
+                    ) : (
+                      `${PRODUCT[s.product]} · ${CHANNEL[s.channel]}`
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
     </section>
   )
 }

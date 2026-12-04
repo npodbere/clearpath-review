@@ -3,6 +3,7 @@ import type {
   FlagDecision,
   NewSubmission,
   QueueFilters,
+  Ref,
   SubmissionDecision,
   SubmissionDetail,
   SubmissionSummary,
@@ -26,6 +27,11 @@ export function listSubmissions(filters: QueueFilters = {}, signal?: AbortSignal
 /** How many match each tab with the other filters: the same query as the list, on the server. */
 export function countSubmissions(filters: Omit<QueueFilters, 'tab'> = {}, signal?: AbortSignal) {
   return api<TabCounts>(`/api/submissions/counts${queryString(filters)}`, { signal })
+}
+
+/** Partners this role may filter by: all for reviewers, your own for an affiliate. */
+export function listAffiliates(signal?: AbortSignal) {
+  return api<Ref[]>('/api/affiliates', { signal })
 }
 
 export function getSubmission(id: number, signal?: AbortSignal) {
