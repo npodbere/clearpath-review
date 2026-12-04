@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router'
 import { roleLabel } from '../session/roles'
 import { sessionStore, type Session } from '../session/store'
-import styles from './AppHeader.module.scss'
+import styles from '../scss/components/AppHeader.module.scss'
 import ResetDemoButton from './ResetDemoButton'
 import ViewAsMenu from './ViewAsMenu'
 

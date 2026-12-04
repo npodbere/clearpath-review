@@ -2,9 +2,9 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
-import { sessionStore } from '../session/store'
-import { allMemberships, jsonResponse, maya, sessionFor } from '../test/fixtures'
-import PickerPage from './PickerPage'
+import { sessionStore } from '../../session/store'
+import { allMemberships, jsonResponse, maya, sessionFor } from '../../tests/fixtures'
+import PickerPage from '../PickerPage'
 
 function renderPicker() {
   return render(

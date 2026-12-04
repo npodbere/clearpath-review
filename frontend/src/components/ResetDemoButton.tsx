@@ -1,7 +1,7 @@
 import * as AlertDialog from '@radix-ui/react-alert-dialog'
 import { useEffect, useState } from 'react'
 import { api, ApiError } from '../api/client'
-import styles from './ResetDemoButton.module.scss'
+import styles from '../scss/components/ResetDemoButton.module.scss'
 
 /** A demo control, not a product feature: restores the sample data for everyone. */
 export default function ResetDemoButton() {

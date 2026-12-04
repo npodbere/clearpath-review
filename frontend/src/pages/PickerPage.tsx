@@ -5,7 +5,7 @@ import type { Membership, SessionResponse } from '../api/types'
 import { ROLE_GROUPS, roleLabel } from '../session/roles'
 import { sessionStore } from '../session/store'
 import { useSession } from '../session/useSession'
-import styles from './PickerPage.module.scss'
+import styles from '../scss/pages/PickerPage.module.scss'
 
 type ListState =
   | { status: 'loading' }

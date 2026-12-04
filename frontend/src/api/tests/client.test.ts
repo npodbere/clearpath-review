@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { sessionStore } from '../session/store'
-import { jordanMarketer, jordanReviewer, jsonResponse, maya, sessionFor } from '../test/fixtures'
-import { api, ApiError, SESSION_EXPIRED } from './client'
+import { sessionStore } from '../../session/store'
+import { jordanMarketer, jordanReviewer, jsonResponse, maya, sessionFor } from '../../tests/fixtures'
+import { api, ApiError, SESSION_EXPIRED } from '../client'
 
 function stubFetch(...responses: (Response | Error)[]) {
   const fetchMock = vi.fn()
