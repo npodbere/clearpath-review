@@ -77,6 +77,7 @@ The "same sentence" checks are also approximate: an APR in the same sentence abo
 - **Rules owned by compliance:** versioned and tested, editable without a code release.
 - **Files:** PDFs and images, with text extraction, so the pre-check covers what partners actually send.
 - **Hardening:** a plain "Not found" page (the demo's hint about switching roles goes); `/api/health` answers only "ok" (it shows the database version today); API docs (`/docs`, `/openapi.json`) off or behind sign-in.
+- **Deploys:** a merge to `main` deploys automatically once CI passes (today it's `railway up` from `main`).
 - **Operations:** monitoring and error tracking, backups, rate limiting, audit export and retention, and pagination once the queue is long.
 
 ## What I'd build next
@@ -130,6 +131,7 @@ npm run dev
 Tests:
 - Backend: `cd backend && uv run pytest`. They use a separate `clearpath_test` database, created and migrated from scratch on each run, so they never touch the sample data. Most use the first three sample submissions; `test_seed.py` checks the full set.
 - Frontend: `cd frontend && npm test` (Vitest and React Testing Library; the API is stubbed, so no servers are needed).
+- CI: GitHub Actions (`.github/workflows/ci.yml`) runs both on every pull request and on `main`: the backend tests against a Postgres 17 service, and the frontend's lint, tests and production build.
 
 Frontend layout: all styles live in `frontend/src/scss/` (tokens, mixins and global styles at its root; module files in `scss/components/` and `scss/pages/`, mirroring the code). Tests sit next to the code they test, in a `tests/` folder (e.g. `components/tests/`); shared test setup is in `src/tests/`.
 
