@@ -4,7 +4,7 @@ import jwt
 import pytest
 
 from app.auth import ALGORITHM, create_token
-from app.config import DEV_JWT_SECRET, get_settings
+from app.config import get_settings
 from app.models import Membership, Role, User
 from app.seed import seed
 
@@ -54,7 +54,7 @@ def test_open_endpoints_never_return_emails(client, seeded):
 def test_session_returns_a_token_for_the_person(client, seeded):
     maya = person(seeded, "Maya Chen")
     body = client.post("/api/session", json={"user_id": maya.id}).json()
-    assert jwt.decode(body["token"], DEV_JWT_SECRET, algorithms=[ALGORITHM])["sub"] == str(maya.id)
+    assert jwt.decode(body["token"], get_settings().jwt_secret, algorithms=[ALGORITHM])["sub"] == str(maya.id)
     assert body["user"] == {"id": maya.id, "name": "Maya Chen"}
 
 
@@ -95,7 +95,14 @@ def test_reset_restores_the_sample_data_and_keeps_the_session(client, seeded):
     seeded.commit()
     assert client.post("/api/demo/reset", headers=auth(token, maya.id)).json() == {"ok": True}
     assert seeded.query(User).count() == 7
-    assert client.get("/api/me", headers=auth(token, maya.id)).status_code == 200
+    me = client.get("/api/me", headers=auth(token, maya.id))
+    assert me.status_code == 200
+    body = me.json()
+    # Ids are reseeded in the same order, so the token and role still point at Maya.
+    assert body["user"] == {"id": maya.user_id, "name": "Maya Chen"}
+    assert body["acting_as"]["membership_id"] == maya.id
+    assert body["acting_as"]["user_id"] == maya.user_id
+    assert body["acting_as"]["role"] == "reviewer"
 
 
 # --- demo mode off (a real deployment, where SSO issues tokens) -------------------------------
