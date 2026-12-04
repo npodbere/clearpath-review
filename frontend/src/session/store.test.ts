@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { maya, sessionFor } from '../test/fixtures'
+import { jordanMarketer, jordanReviewer, maya, sessionFor } from '../test/fixtures'
 
 describe('session store', () => {
   it('keeps the session in this tab\'s storage', async () => {
@@ -24,6 +24,46 @@ describe('session store', () => {
     vi.resetModules()
     const { sessionStore } = await import('./store')
     expect(sessionStore.get().session).toBeNull()
+  })
+
+  it.each([
+    ['a role without an id', { actingAs: { ...maya, membership_id: 'x' } }],
+    ['a person without a name', { user: { id: 1 } }],
+    ['roles that are not a list', { memberships: { 0: maya } }],
+    ['a broken role in the list', { memberships: [maya, { role: 'admin' }] }],
+  ])('treats saved data with %s as signed out', async (_, broken) => {
+    sessionStorage.setItem('clearpath.session', JSON.stringify({ ...sessionFor(maya), ...broken }))
+    vi.resetModules()
+    const { sessionStore } = await import('./store')
+    expect(sessionStore.get().session).toBeNull()
+  })
+
+  it('falls back to the active role when the saved list of roles is missing', async () => {
+    const { memberships: _, ...saved } = sessionFor(jordanReviewer, [jordanMarketer, jordanReviewer])
+    sessionStorage.setItem('clearpath.session', JSON.stringify(saved))
+    vi.resetModules()
+    const { sessionStore } = await import('./store')
+    expect(sessionStore.get().session?.memberships).toEqual([jordanReviewer])
+    sessionStore.signOut()
+  })
+
+  it('keeps working when storage is full or blocked', async () => {
+    const { sessionStore } = await import('./store')
+    const listener = vi.fn()
+    const unsubscribe = sessionStore.subscribe(listener)
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError')
+    })
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError')
+    })
+
+    sessionStore.signIn(sessionFor(maya))
+    expect(sessionStore.get().session?.user.name).toBe('Maya Chen')
+    sessionStore.signOut()
+    expect(sessionStore.get().session).toBeNull()
+    expect(listener).toHaveBeenCalledTimes(2)
+    unsubscribe()
   })
 
   it('tells subscribers when the session changes', async () => {

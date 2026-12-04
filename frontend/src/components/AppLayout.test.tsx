@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -65,6 +65,23 @@ describe('AppLayout', () => {
     expect(sessionStore.get().session?.actingAs.membership_id).toBe(5)
   })
 
+  it('keeps a role picked with "View as" while the session check was still loading', async () => {
+    let respond!: (r: Response) => void
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (respond = resolve))))
+    sessionStore.signIn(sessionFor(jordanMarketer, [jordanMarketer, jordanReviewer]))
+    renderApp()
+
+    await userEvent.click(screen.getByRole('button', { name: /acting as Marketer. Change role/ }))
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: /Compliance reviewer/ }))
+    // The check started as the marketer, and answers for the marketer.
+    respond(jsonResponse({ user: { id: 4, name: 'Jordan Lee' }, memberships: [jordanMarketer, jordanReviewer], acting_as: jordanMarketer }))
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(sessionStore.get().session?.actingAs.membership_id).toBe(jordanReviewer.membership_id)
+    expect(screen.getByRole('heading', { name: 'Review queue' })).toBeInTheDocument()
+  })
+
   it('returns to the picker with the reason when the server rejects the saved session', async () => {
     stubMe({ detail: 'Invalid session. Pick a person again.', code: 'invalid_session' }, 401)
     sessionStore.signIn(sessionFor(maya))
@@ -102,5 +119,31 @@ describe('AppLayout', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Demo data restored.')
     expect(fetchMock).toHaveBeenCalledWith('/api/demo/reset', expect.objectContaining({ method: 'POST' }))
     expect(sessionStore.get().session).not.toBeNull() // you stay signed in
+  })
+
+  it('shows the success message for the full time after each reset, even back to back', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      stubMe({ user: { id: 1, name: 'Maya Chen' }, memberships: [maya], acting_as: maya })
+      sessionStore.signIn(sessionFor(maya))
+      renderApp()
+
+      async function resetOnce() {
+        await user.click(screen.getByRole('button', { name: 'Reset demo' }))
+        await user.click(await screen.findByRole('button', { name: 'Reset demo data' }))
+        await screen.findByText('Demo data restored.')
+      }
+
+      await resetOnce()
+      await act(() => vi.advanceTimersByTime(3000))
+      await resetOnce()
+      await act(() => vi.advanceTimersByTime(3000)) // 6s after the first reset, 3s after the second
+      expect(screen.getByRole('status')).toHaveTextContent('Demo data restored.')
+      await act(() => vi.advanceTimersByTime(1500))
+      expect(screen.getByRole('status')).toHaveTextContent('')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
