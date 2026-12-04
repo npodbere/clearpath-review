@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { decideFlag, decideSubmission, getSubmission } from '../api/submissions'
 import type { Flag, FlagDecision, SubmissionDecision, SubmissionDetail } from '../api/types'
@@ -25,6 +25,7 @@ export default function SubmissionPage() {
   const submissionId = Number(id)
   const validId = Number.isInteger(submissionId) && submissionId > 0
   const { session } = useSession()
+  const justSubmitted = (useLocation().state as { justSubmitted?: boolean } | null)?.justSubmitted === true
   const [load, setLoad] = useState<Load>(validId ? { status: 'loading' } : { status: 'error', message: 'Submission not found.', notFound: true })
   const [reloads, setReloads] = useState(0)
   const [selected, setSelected] = useState<number | null>(null)
@@ -130,6 +131,15 @@ export default function SubmissionPage() {
         {detail.overdue && <span className={styles.overdue}>Overdue</span>} · v{version} by {detail.current_version.created_by.name}
         {detail.affiliate && ` · ${detail.affiliate.name}`}
       </p>
+
+      {justSubmitted && (
+        <p className={styles.submitted} role="status">
+          Submitted for review.{' '}
+          {detail.flags.length > 0
+            ? `The pre-check found ${detail.flags.length} possible issue${detail.flags.length === 1 ? '' : 's'}, listed below.`
+            : 'The pre-check found nothing; a reviewer will still look at it.'}
+        </p>
+      )}
 
       {stale && (
         <div className={styles.stale} role="alert">

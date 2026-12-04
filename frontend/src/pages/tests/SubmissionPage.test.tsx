@@ -194,6 +194,13 @@ describe('SubmissionPage', () => {
     expect(screen.queryByRole('region', { name: 'Decision' })).not.toBeInTheDocument()
   })
 
+  it('confirms a fresh submission and what the pre-check found', async () => {
+    sessionStore.signIn(sessionFor(priya))
+    stubApi(detail())
+    renderPage({ pathname: '/submissions/7', state: { justSubmitted: true } })
+    expect(await screen.findByText(/Submitted for review. The pre-check found 3 possible issues/)).toBeInTheDocument()
+  })
+
   it('says when there are no flags that a person still approves it', async () => {
     sessionStore.signIn(sessionFor(maya))
     stubApi(detail({ flags: [] }))
