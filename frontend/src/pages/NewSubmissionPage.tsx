@@ -8,6 +8,8 @@ import { useSession } from '../session/useSession'
 import styles from '../scss/pages/NewSubmissionPage.module.scss'
 
 const MAX_COPY = 10_000
+const MAX_TITLE = 200
+const NEW_SUFFIX = ' (new)'
 type Field = 'title' | 'product' | 'channel' | 'launch_date' | 'copy_text'
 const FIELD_ORDER: Field[] = ['title', 'product', 'channel', 'launch_date', 'copy_text']
 // Server codes that belong to one field.
@@ -27,7 +29,8 @@ export default function NewSubmissionPage() {
   const from = (useLocation().state as { from?: { id: number; title: string; product: Product; channel: Channel; copy: string } } | null)?.from
   const ids = { title: useId(), product: useId(), channel: useId(), launch: useId(), copy: useId() }
   const [form, setForm] = useState<{ title: string; product: Product | ''; channel: Channel | ''; launch_date: string; copy_text: string }>({
-    title: from ? `${from.title} (new)` : '',
+    // Shorten the old title if needed so the prefill stays within the limit.
+    title: from ? Array.from(from.title).slice(0, MAX_TITLE - NEW_SUFFIX.length).join('') + NEW_SUFFIX : '',
     product: from?.product ?? '',
     channel: from?.channel ?? '',
     launch_date: '',
@@ -141,7 +144,7 @@ export default function NewSubmissionPage() {
         <input
           id={ids.title}
           value={form.title}
-          maxLength={200}
+          maxLength={MAX_TITLE}
           required
           disabled={saving}
           onChange={(e) => update('title', e.target.value)}
