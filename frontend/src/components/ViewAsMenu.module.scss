@@ -1,0 +1,61 @@
+@use '../styles/buttons';
+
+.trigger {
+  @include buttons.secondary;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.role {
+  color: var(--color-text-muted);
+}
+
+.chevron {
+  color: var(--color-text-muted);
+}
+
+.content {
+  min-width: 240px;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-popover);
+}
+
+.label {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.item {
+  position: relative;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-6);
+  border-radius: var(--radius);
+  font-size: var(--text-md);
+  cursor: pointer;
+  outline: none;
+
+  &[data-highlighted] {
+    background: var(--color-accent-bg);
+  }
+}
+
+.indicator {
+  position: absolute;
+  left: var(--space-2);
+  color: var(--color-accent);
+}
+
+.hint {
+  max-width: 240px;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
