@@ -1,4 +1,4 @@
-# Local development database. Production uses Railway's Postgres.
+# Local development database (and, on request, the production image). Production uses Railway.
 # Port 5433 on the host so it doesn't clash with a locally installed Postgres on 5432, and bound to
 # 127.0.0.1 so only this machine can connect (Docker's published ports bypass host firewalls).
 services:
@@ -18,6 +18,21 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
+
+  # The production image, run locally: `docker compose --profile app up --build`, then
+  # http://localhost:8080. Not started by a plain `docker compose up`.
+  app:
+    profiles: ["app"]
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://clearpath:clearpath@db:5432/clearpath
+      ENVIRONMENT: development
+      DEMO_MODE: "true"
+    ports:
+      - "127.0.0.1:8080:8000"
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   db-data:

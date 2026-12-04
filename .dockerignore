@@ -1,0 +1,18 @@
+# Only what the image needs. Secrets and local state never go in.
+.git
+.github
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.mypy_cache
+**/*.log
+frontend/dist
+frontend/node_modules/.tmp
+.vscode
+.idea
+.DS_Store
