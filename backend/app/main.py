@@ -10,6 +10,7 @@ from app.config import check_production_settings, get_settings
 from app.db import get_session
 from app.errors import register_error_handlers
 from app.routes import session as session_routes
+from app.routes import affiliates as affiliate_routes
 from app.routes import review as review_routes
 from app.routes import submissions as submission_routes
 
@@ -21,6 +22,7 @@ register_error_handlers(app)
 app.include_router(session_routes.router)
 app.include_router(submission_routes.router)
 app.include_router(review_routes.router)
+app.include_router(affiliate_routes.router)
 
 
 @app.get("/api/health")

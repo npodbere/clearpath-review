@@ -83,6 +83,13 @@ export default function NewSubmissionPage() {
 
   function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
     setForm((f) => ({ ...f, [key]: value }))
+    // Editing a field clears its own error (others stay until they're fixed or resubmitted).
+    setErrors((all) => {
+      const rest = { ...all }
+      delete rest[key as Field]
+      return rest
+    })
+    setFormError(null)
   }
 
   function fieldError(field: Field, id: string) {
@@ -112,6 +119,7 @@ export default function NewSubmissionPage() {
           id={ids.title}
           value={form.title}
           maxLength={200}
+          required
           onChange={(e) => update('title', e.target.value)}
           aria-invalid={Boolean(errors.title)}
           aria-describedby={describedBy('title', ids.title)}
@@ -124,6 +132,7 @@ export default function NewSubmissionPage() {
             <select
               id={ids.product}
               value={form.product}
+              required
               onChange={(e) => update('product', e.target.value as Product)}
               aria-invalid={Boolean(errors.product)}
               aria-describedby={describedBy('product', ids.product)}
@@ -142,6 +151,7 @@ export default function NewSubmissionPage() {
             <select
               id={ids.channel}
               value={form.channel}
+              required
               onChange={(e) => update('channel', e.target.value as Channel)}
               aria-invalid={Boolean(errors.channel)}
               aria-describedby={describedBy('channel', ids.channel)}
@@ -162,6 +172,7 @@ export default function NewSubmissionPage() {
               type="date"
               min={todayLocal()}
               value={form.launch_date}
+              required
               onChange={(e) => update('launch_date', e.target.value)}
               aria-invalid={Boolean(errors.launch_date)}
               aria-describedby={describedBy('launch_date', ids.launch)}
@@ -174,6 +185,7 @@ export default function NewSubmissionPage() {
         <textarea
           id={ids.copy}
           rows={10}
+          required
           value={form.copy_text}
           onChange={(e) => update('copy_text', e.target.value)}
           aria-invalid={Boolean(errors.copy_text)}

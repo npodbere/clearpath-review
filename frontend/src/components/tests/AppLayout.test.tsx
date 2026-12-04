@@ -23,6 +23,7 @@ function renderApp() {
 function stubMe(body: unknown, status = 200) {
   const fetchMock = vi.fn((url: string) => {
     if (url === '/api/me') return Promise.resolve(jsonResponse(body, status))
+    if (url === '/api/affiliates') return Promise.resolve(jsonResponse([]))
     if (url.startsWith('/api/submissions/counts')) return Promise.resolve(jsonResponse({ needs_review: 0, waiting: 0, done: 0 }))
     if (url.startsWith('/api/submissions')) return Promise.resolve(jsonResponse([]))
     return Promise.resolve(jsonResponse({ ok: true }))

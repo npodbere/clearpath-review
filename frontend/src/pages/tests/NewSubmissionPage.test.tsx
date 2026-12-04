@@ -68,6 +68,18 @@ describe('NewSubmissionPage', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('marks the fields as required and clears a field\'s error once it is edited', async () => {
+    vi.stubGlobal('fetch', vi.fn())
+    renderForm(priya)
+    for (const label of ['Title', 'Product', 'Channel', 'Launch date', 'Marketing copy']) {
+      expect(screen.getByLabelText(label)).toBeRequired()
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Submit for review' }))
+    await userEvent.type(screen.getByLabelText('Title'), 'S')
+    expect(screen.queryByText('Add a title.')).not.toBeInTheDocument()
+    expect(screen.getByText('Add the marketing copy to review.')).toBeInTheDocument() // other errors stay
+  })
+
   it("shows the server's reason next to the field it belongs to", async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ detail: "The launch date can't be in the past.", code: 'launch_date_past' }, 422)))
     renderForm(priya)

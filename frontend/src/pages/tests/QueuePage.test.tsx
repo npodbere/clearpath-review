@@ -36,10 +36,16 @@ function Url() {
 }
 
 /** A fake API: the list and the counts, recording every URL asked for. */
+const PARTNERS = [
+  { id: 1, name: 'LendFinder' },
+  { id: 2, name: 'RateScout' },
+]
+
 function stubApi(rows: SubmissionSummary[] = [row()], counts: TabCounts = { needs_review: 1, waiting: 0, done: 0 }) {
-  const fetchMock = vi.fn((url: string) =>
-    Promise.resolve(url.startsWith('/api/submissions/counts') ? jsonResponse(counts) : jsonResponse(rows)),
-  )
+  const fetchMock = vi.fn((url: string) => {
+    if (url === '/api/affiliates') return Promise.resolve(jsonResponse(PARTNERS))
+    return Promise.resolve(url.startsWith('/api/submissions/counts') ? jsonResponse(counts) : jsonResponse(rows))
+  })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
@@ -73,9 +79,10 @@ describe('QueuePage', () => {
     renderQueue(maya)
 
     expect(await screen.findByRole('link', { name: 'Spring debt email' })).toHaveAttribute('href', '/submissions/7')
-    const tabs = within(screen.getByRole('navigation', { name: 'Status' }))
-    expect(tabs.getByRole('button', { name: /Needs review\s*4/ })).toHaveAttribute('aria-current', 'page')
-    expect(tabs.getByRole('button', { name: /Waiting on submitter\s*2/ })).toBeInTheDocument()
+    const tabs = within(screen.getByRole('tablist', { name: 'Status' }))
+    expect(tabs.getByRole('tab', { name: /Needs review\s*4/ })).toHaveAttribute('aria-selected', 'true')
+    expect(tabs.getByRole('tab', { name: /Waiting on submitter\s*2/ })).toHaveAttribute('aria-selected', 'false')
+    expect(screen.getByRole('tabpanel', { name: /Needs review/ })).toContainElement(screen.getByRole('table'))
     expect(urls(fetchMock)).toContain('/api/submissions?tab=needs_review')
     expect(within(screen.getByRole('table')).getByText('Overdue')).toBeInTheDocument()
   })
@@ -141,6 +148,50 @@ describe('QueuePage', () => {
     expect(screen.queryByLabelText('Partner')).not.toBeInTheDocument()
   })
 
+  it('offers every partner the role may see, even when the list is empty', async () => {
+    stubApi([])
+    renderQueue(maya, '/submissions?affiliate_id=2')
+    expect(await screen.findByText('Nothing matches these filters.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Partner')).toHaveValue('2') // still shows RateScout, not "Any partner"
+    expect(screen.getByRole('option', { name: 'LendFinder' })).toBeInTheDocument()
+  })
+
+  it('moves between status tabs with the arrow keys', async () => {
+    stubApi()
+    renderQueue(maya)
+    const first = await screen.findByRole('tab', { name: /Needs review/ })
+    first.focus()
+    await userEvent.keyboard('{ArrowRight}')
+    const waiting = screen.getByRole('tab', { name: /Waiting on submitter/ })
+    expect(waiting).toHaveFocus()
+    expect(waiting).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByLabelText('url')).toHaveTextContent('/submissions?tab=waiting')
+    await userEvent.keyboard('{End}')
+    expect(screen.getByRole('tab', { name: /Done/ })).toHaveFocus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(first).toHaveFocus() // wraps around
+  })
+
+  it('shows a counts failure with a retry, and still lists the first tab for submitters', async () => {
+    let countFailures = 1
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.startsWith('/api/submissions/counts')) {
+          return countFailures-- > 0 ? Promise.reject(new TypeError('offline')) : Promise.resolve(jsonResponse({ needs_review: 0, waiting: 3, done: 0 }))
+        }
+        return Promise.resolve(jsonResponse([row({ status: 'changes_requested', accepted_flags: 1, affiliate: null })]))
+      }),
+    )
+    renderQueue(priya)
+
+    expect(await screen.findByText(/Couldn't load the counts/)).toBeInTheDocument()
+    expect(await screen.findByText('Changes requested – 1 issue to fix')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('tab', { name: /Needs your changes\s*3/ })).toBeInTheDocument()
+    expect(screen.queryByText(/Couldn't load the counts/)).not.toBeInTheDocument()
+  })
+
   it('says when nothing matches the filters', async () => {
     stubApi([])
     renderQueue(maya, '/submissions?product=credit_card')
@@ -152,6 +203,7 @@ describe('QueuePage', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) => {
+        if (url === '/api/affiliates') return Promise.resolve(jsonResponse(PARTNERS))
         if (url.startsWith('/api/submissions/counts')) return Promise.resolve(jsonResponse({ needs_review: 1, waiting: 0, done: 0 }))
         return failures-- > 0 ? Promise.reject(new TypeError('offline')) : Promise.resolve(jsonResponse([row()]))
       }),

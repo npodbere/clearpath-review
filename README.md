@@ -81,6 +81,7 @@ Steps 1 and 2 and the demo reset exist only with `DEMO_MODE` on; without it they
 | `POST /api/submissions` | marketers, affiliates | Submit copy. Saves version 1, runs the pre-check and saves its flags, and logs the event, **in one transaction**. The partner comes from the role used, never from the request |
 | `GET /api/submissions` | everyone | What this role may see, with open, accepted and total flag counts, "overdue", and `yours` (you submitted it or wrote a version, so you can't review it). Filters: `tab` (`needs_review`, `waiting`, `done`), `due` (`overdue`, `next_3_days`, `this_week`, `later`), `product`, `channel`, `affiliate_id`, `mine`. Done is most recent first; everything else soonest launch first |
 | `GET /api/submissions/counts` | everyone | How many match each tab with the same filters. **The list and the counts share one query**, so a number can never disagree with the list it links to |
+| `GET /api/affiliates` | everyone | The partners this role may filter by: all for reviewers, your own for an affiliate, none for marketers |
 | `GET /api/submissions/{id}` | anyone who may see it | Current copy, its flags, versions, history, and **allowed actions with reasons** |
 
 - **Who sees what:** reviewers see everything; marketers see internal work; an affiliate sees only their partner's submissions. Anything else is a **404, the same as a missing id**, so ids can't be probed.
