@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
@@ -23,15 +23,24 @@ def health(session: Session = Depends(get_session)) -> dict:
     return {"api": "ok", "db": db}
 
 
-# Serve the built React app from the same service (one URL in production).
-_dist = Path(get_settings().frontend_dist).resolve()
-if _dist.is_dir():
-    app.mount("/assets", StaticFiles(directory=_dist / "assets"), name="assets")
+def mount_frontend(app: FastAPI, dist: Path) -> None:
+    """Serve the built React app from the same service (one URL in production)."""
+    dist = dist.resolve()
+    app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str) -> FileResponse:
+        # An unknown API path is an error, not a page: answering it with index.html would turn
+        # a typo in an API call into a confusing 200.
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not Found")
         # Real files (favicon etc.) are served as-is; every other route goes to the React app.
-        candidate = (_dist / path).resolve()
-        if path and candidate.is_file() and candidate.is_relative_to(_dist):
+        candidate = (dist / path).resolve()
+        if path and candidate.is_file() and candidate.is_relative_to(dist):
             return FileResponse(candidate)
-        return FileResponse(_dist / "index.html")
+        return FileResponse(dist / "index.html")
+
+
+_dist = Path(get_settings().frontend_dist)
+if _dist.is_dir():
+    mount_frontend(app, _dist)

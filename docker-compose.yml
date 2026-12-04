@@ -1,5 +1,6 @@
 # Local development database. Production uses Railway's Postgres.
-# Port 5433 on the host so it doesn't clash with a locally installed Postgres on 5432.
+# Port 5433 on the host so it doesn't clash with a locally installed Postgres on 5432, and bound to
+# 127.0.0.1 so only this machine can connect (Docker's published ports bypass host firewalls).
 services:
   db:
     image: postgres:17-alpine
@@ -8,7 +9,7 @@ services:
       POSTGRES_PASSWORD: clearpath
       POSTGRES_DB: clearpath
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
