@@ -138,7 +138,7 @@ Steps 1 and 2 and the demo reset exist only with `DEMO_MODE` on; without it they
 
 - **Refused:** the same copy again, ignoring spacing (409 `identical_copy`); an outdated view, when a newer version was saved meanwhile (409 `stale_version`); blank copy (422).
 - **One transaction:** lock the submission, save the version (versions are never edited), run the pre-check, carry over decisions, log the event.
-- **Carry-over:** a decided flag on the previous version keeps its decision (who, when, why) when the same rule flags the same words, one decision per occurrence. It's marked "carried over" and can be reopened. A confirmed issue on unchanged words stays confirmed, so it still blocks approval.
+- **Carry-over:** a decided flag on the previous version keeps its decision (who, when, why) when the same rule flags the same words **at the place those words moved to**. The old and new copy are compared character by character, so a decision follows its own occurrence (deleting the first "5.99%" never hands its decision to the second), and words that changed even partly get a fresh flag. It's marked "carried over" and can be reopened. A confirmed issue on unchanged words stays confirmed, so it still blocks approval.
 - **"What changed":** the detail includes `baseline`, the copy of the version to compare with. For a reviewer, that's the last version they decided anything on; for the submitter, the version the last review decision was made on. It's empty when there's nothing older to compare. The queue marks rows that are `updated_since_you_reviewed`.
 
 ## Data model
