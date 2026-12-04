@@ -4,6 +4,7 @@ import pytest
 from alembic import command
 from sqlalchemy import delete, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.orm import Session
 
 from app.models import (
     Affiliate,
@@ -190,6 +191,33 @@ def test_highlight_counts_characters_not_bytes(session, people):
     start = copy.index("5.99%")  # Python counts characters, like Postgres char_length
     session.add(_flag(v, start_pos=start, end_pos=start + 5, matched_text="5.99%"))
     session.commit()
+
+
+def test_highlight_on_a_missing_version_is_rejected(session, version):
+    session.add(_flag(version, version_id=version.id + 1000))
+    with pytest.raises(IntegrityError, match="isn't visible"):
+        session.commit()
+
+
+def test_highlight_on_another_transactions_uncommitted_version_is_rejected(test_engine, people):
+    """Transaction A creates a version but hasn't committed. A flag from transaction B can't be
+    checked against copy it can't see, so it's rejected instead of waiting for A to commit."""
+    _, marketer, _ = people
+    with test_engine.connect() as conn_a, test_engine.connect() as conn_b:
+        a = Session(bind=conn_a)
+        submission = Submission(title="Pending", product=Product.PERSONAL_LOAN, channel=Channel.EMAIL, submitted_by_id=marketer.id, launch_date="2026-12-10")
+        a.add(submission)
+        a.flush()
+        pending = SubmissionVersion(submission_id=submission.id, version_no=1, copy_text="Rates as low as 5.99%.", created_by_id=marketer.id)
+        a.add(pending)
+        a.flush()  # written in transaction A, not committed
+
+        b = Session(bind=conn_b)
+        b.add(_flag(pending))
+        with pytest.raises(IntegrityError, match="isn't visible"):
+            b.flush()
+        b.rollback()
+        a.rollback()
 
 
 def test_rule_flag_needs_a_rule_code(session, version):
